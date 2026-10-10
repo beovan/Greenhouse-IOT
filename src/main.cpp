@@ -5,6 +5,7 @@
 #include <WiFiClient.h>
 #include <DHT.h>
 #include <LiquidCrystal_I2C.h>
+#include <AccelStepper.h>
 
 #if ENABLE_BLYNK
 #include <BlynkSimpleEsp32.h>
@@ -24,6 +25,8 @@ const int PUMP_RELAY_PIN = 27;
 const int LED_RED_PIN = 14;
 const int LED_YELLOW_PIN = 12;
 const int LED_GREEN_PIN = 13;
+const int STEP_PIN = 25;
+const int DIR_PIN = 33;
 
 const float TEMPERATURE_THRESHOLD = 32.0;
 const int SOIL_MOISTURE_THRESHOLD = 40;
@@ -39,6 +42,7 @@ BlynkTimer systemTimer;
 
 DHT dhtSensor(DHT_PIN, DHT22);
 LiquidCrystal_I2C lcdDisplay(0x27, 16, 2);
+AccelStepper roofStepper(AccelStepper::DRIVER, STEP_PIN, DIR_PIN);
 
 #if ENABLE_AZURE
 WiFiClient espClient;
@@ -51,6 +55,7 @@ int currentSoilMoisturePercent = 0;
 
 bool isFanActive = false;
 bool isPumpActive = false;
+bool isRoofOpen = false;
 
 // Variables for timing if BlynkTimer is not used
 unsigned long lastCycleTime = 0;
@@ -176,9 +181,21 @@ void controlFanBasedOnTemperature() {
   if (isTemperatureTooHigh()) {
     activateRelay(FAN_RELAY_PIN);
     isFanActive = true;
+    
+    // Mở mái vòm (quay 200 bước ~ 1 vòng)
+    if (!isRoofOpen) {
+      roofStepper.moveTo(200);
+      isRoofOpen = true;
+    }
   } else {
     deactivateRelay(FAN_RELAY_PIN);
     isFanActive = false;
+    
+    // Đóng mái vòm (quay về vị trí 0)
+    if (isRoofOpen) {
+      roofStepper.moveTo(0);
+      isRoofOpen = false;
+    }
   }
 }
 
@@ -298,6 +315,11 @@ void setup() {
   Serial.begin(115200);
 
   initializeOutputPins();
+  
+  // Cấu hình động cơ bước
+  roofStepper.setMaxSpeed(500);
+  roofStepper.setAcceleration(200);
+  
   dhtSensor.begin();
   showStartupScreen();
   delay(2000);
@@ -341,4 +363,7 @@ void loop() {
     mqttClient.loop();
   }
 #endif
+
+  // Hàm này phải được gọi liên tục trong loop() để động cơ bước quay mượt mà
+  roofStepper.run();
 }

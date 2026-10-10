@@ -3,55 +3,13 @@
   "author": "Greenhouse Nhom 3",
   "editor": "wokwi",
   "parts": [
-    {
-      "type": "board-esp32-devkit-c-v4",
-      "id": "esp",
-      "top": -150,
-      "left": 0,
-      "attrs": {}
-    },
-    {
-      "type": "wokwi-breadboard",
-      "id": "bb1",
-      "top": 100,
-      "left": -140,
-      "attrs": {}
-    },
-    {
-      "type": "wokwi-dht22",
-      "id": "dht1",
-      "top": -100,
-      "left": -200,
-      "attrs": {}
-    },
-    {
-      "type": "wokwi-potentiometer",
-      "id": "pot1",
-      "top": -80,
-      "left": 240,
-      "attrs": {}
-    },
-    {
-      "type": "wokwi-lcd1602",
-      "id": "lcd1",
-      "top": 340,
-      "left": -60,
-      "attrs": { "pins": "i2c" }
-    },
-    {
-      "type": "wokwi-relay-module",
-      "id": "relay_fan",
-      "top": -80,
-      "left": 420,
-      "attrs": {}
-    },
-    {
-      "type": "wokwi-relay-module",
-      "id": "relay_pump",
-      "top": 40,
-      "left": 420,
-      "attrs": {}
-    },
+    { "type": "board-esp32-devkit-c-v4", "id": "esp", "top": -163.2, "left": 4.84, "attrs": {} },
+    { "type": "wokwi-breadboard", "id": "bb1", "top": 100, "left": -140, "attrs": {} },
+    { "type": "wokwi-dht22", "id": "dht1", "top": -100, "left": -200, "attrs": {} },
+    { "type": "wokwi-potentiometer", "id": "pot1", "top": -80, "left": 240, "attrs": {} },
+    { "type": "wokwi-lcd1602", "id": "lcd1", "top": 340, "left": -60, "attrs": { "pins": "i2c" } },
+    { "type": "wokwi-relay-module", "id": "relay_fan", "top": -80, "left": 420, "attrs": {} },
+    { "type": "wokwi-relay-module", "id": "relay_pump", "top": 40, "left": 420, "attrs": {} },
     {
       "type": "wokwi-resistor",
       "id": "r_red",
@@ -76,67 +34,78 @@
     {
       "type": "wokwi-led",
       "id": "led_red",
-      "top": 190,
-      "left": 430,
+      "top": 159.6,
+      "left": 512.6,
       "attrs": { "color": "red" }
     },
     {
       "type": "wokwi-led",
       "id": "led_yellow",
-      "top": 230,
-      "left": 430,
+      "top": 226.8,
+      "left": 512.6,
       "attrs": { "color": "yellow" }
     },
     {
       "type": "wokwi-led",
       "id": "led_green",
-      "top": 270,
-      "left": 430,
+      "top": 313.2,
+      "left": 512.6,
       "attrs": { "color": "green" }
-    }
+    },
+    {
+      "type": "wokwi-stepper-motor",
+      "id": "stepper1",
+      "top": -380.39,
+      "left": 288.43,
+      "attrs": { "size": "17" }
+    },
+    { "type": "wokwi-a4988", "id": "drv1", "top": -139.2, "left": 158.4, "attrs": {} }
   ],
   "connections": [
-    ["esp:TX", "$serialMonitor:RX", "", []],
-    ["esp:RX", "$serialMonitor:TX", "", []],
-
-    ["esp:3V3", "bb1:tp.1", "red", ["v0"]],
-    ["esp:GND.1", "bb1:tn.1", "black", ["v0"]],
-    ["esp:5V", "bb1:bp.1", "red", ["v0"]],
-    ["esp:GND.2", "bb1:bn.1", "black", ["v0"]],
-    ["bb1:tn.25", "bb1:bn.25", "black", ["v0"]],
-
-    ["dht1:VCC", "bb1:tp.5", "red", ["v0"]],
-    ["dht1:GND", "bb1:tn.5", "black", ["v0"]],
-    ["dht1:SDA", "esp:4", "green", ["v30", "h260", "v-90"]],
-
-    ["pot1:VCC", "bb1:tp.22", "red", ["v0"]],
-    ["pot1:GND", "bb1:tn.22", "black", ["v0"]],
-    ["pot1:SIG", "esp:34", "purple", ["v-240", "h-270"]],
-
-    ["lcd1:VCC", "bb1:bp.10", "red", ["h-20", "v-100"]],
-    ["lcd1:GND", "bb1:bn.10", "black", ["h-10", "v-80"]],
-    ["lcd1:SDA", "esp:21", "blue", ["h-90", "v-560", "h130", "v120"]],
-    ["lcd1:SCL", "esp:22", "orange", ["h-110", "v-540", "h135"]],
-
-    ["relay_fan:VCC", "bb1:bp.30", "red", ["v0"]],
-    ["relay_fan:GND", "bb1:bn.30", "black", ["v0"]],
-    ["relay_fan:IN", "esp:26", "cyan", ["v-150", "h-360"]],
-
-    ["relay_pump:VCC", "bb1:bp.35", "red", ["v0"]],
-    ["relay_pump:GND", "bb1:bn.35", "black", ["v0"]],
-    ["relay_pump:IN", "esp:27", "white", ["v-200", "h-340"]],
-
-    ["esp:14", "r_red:1", "red", ["v0"]],
-    ["r_red:2", "led_red:A", "red", ["v0"]],
-    ["led_red:C", "bb1:bn.40", "black", ["v0"]],
-
-    ["esp:12", "r_yellow:1", "gold", ["v0"]],
-    ["r_yellow:2", "led_yellow:A", "gold", ["v0"]],
-    ["led_yellow:C", "bb1:bn.42", "black", ["v0"]],
-
-    ["esp:13", "r_green:1", "limegreen", ["v0"]],
-    ["r_green:2", "led_green:A", "limegreen", ["v0"]],
-    ["led_green:C", "bb1:bn.44", "black", ["v0"]]
+    [ "esp:TX", "$serialMonitor:RX", "", [] ],
+    [ "esp:RX", "$serialMonitor:TX", "", [] ],
+    [ "esp:3V3", "bb1:tp.1", "red", [ "h-62.21", "v233.5" ] ],
+    [ "esp:GND.1", "bb1:tn.1", "black", [ "h-52.61", "v118.7" ] ],
+    [ "esp:5V", "bb1:bp.1", "red", [ "h-4.61", "v234.7" ] ],
+    [ "esp:GND.2", "bb1:bn.1", "black", [ "v0" ] ],
+    [ "bb1:tn.25", "bb1:bn.25", "black", [ "v0" ] ],
+    [ "dht1:VCC", "bb1:tp.5", "red", [ "v0" ] ],
+    [ "dht1:GND", "bb1:tn.5", "black", [ "v0" ] ],
+    [ "dht1:SDA", "esp:4", "green", [ "v71.5", "h290.7", "v-92.4" ] ],
+    [ "pot1:VCC", "bb1:tp.22", "red", [ "v0" ] ],
+    [ "pot1:GND", "bb1:tn.22", "black", [ "v0" ] ],
+    [ "pot1:SIG", "esp:34", "purple", [ "v-240", "h-288.6", "v155.5" ] ],
+    [ "lcd1:VCC", "bb1:bp.10", "red", [ "h-20", "v-100" ] ],
+    [ "lcd1:GND", "bb1:bn.10", "black", [ "h-10", "v-80" ] ],
+    [ "lcd1:SDA", "esp:21", "blue", [ "h-78.4", "v-560", "h76.8", "v-61.4", "h172.8", "v144" ] ],
+    [ "lcd1:SCL", "esp:22", "orange", [ "h-155.2", "v-602.1", "h336", "v86.4" ] ],
+    [ "relay_fan:VCC", "bb1:bp.30", "red", [ "h-7.2", "v329.8", "h-180.4" ] ],
+    [ "relay_fan:GND", "bb1:bn.30", "black", [ "h-16.8", "v347.3" ] ],
+    [ "relay_fan:IN", "esp:26", "cyan", [ "v-150", "h-458.4", "v156.8" ] ],
+    [ "relay_pump:VCC", "bb1:bp.35", "red", [ "h-103.2", "v200.2", "h-26.8" ] ],
+    [ "relay_pump:GND", "bb1:bn.35", "black", [ "h-93.6", "v276.6", "h-36.4" ] ],
+    [ "relay_pump:IN", "esp:27", "white", [ "h-170.4", "v-20.8", "h-316.8", "v-96" ] ],
+    [ "esp:14", "r_red:1", "red", [ "h-23.81", "v221.25" ] ],
+    [ "r_red:2", "led_red:A", "red", [ "v5.55", "h138.8" ] ],
+    [ "led_red:C", "bb1:bn.40", "black", [ "h-38", "v105.6", "h-142" ] ],
+    [ "esp:12", "r_yellow:1", "gold", [ "h-33.41", "v251.65" ] ],
+    [ "r_yellow:2", "led_yellow:A", "gold", [ "v0" ] ],
+    [ "led_yellow:C", "bb1:bn.42", "black", [ "h-18.8", "v57.6", "h-132.4" ] ],
+    [ "esp:13", "r_green:1", "limegreen", [ "h-14.21", "v217.2", "h349.6" ] ],
+    [ "r_green:2", "led_green:A", "limegreen", [ "v0" ] ],
+    [ "led_green:C", "bb1:bn.44", "black", [ "v14.4", "h-13", "v-52.8", "h-119" ] ],
+    [ "drv1:1B", "stepper1:B-", "blue", [ "h48.15", "v-37.12", "h163.21" ] ],
+    [ "drv1:1A", "stepper1:B+", "blue", [ "h38.55", "v-37.12", "h163.2" ] ],
+    [ "drv1:2A", "stepper1:A+", "green", [ "h28.95", "v-46.72", "h163.2" ] ],
+    [ "drv1:2B", "stepper1:A-", "green", [ "h19.35", "v-56.32", "h163.2" ] ],
+    [ "drv1:GND.2", "bb1:tn.2", "black", [ "v-37.12", "h-268.65", "v295.1" ] ],
+    [ "drv1:VDD", "bb1:tp.2", "red", [ "h9.75", "v154.88", "h-266.8" ] ],
+    [ "drv1:VMOT", "bb1:bp.2", "red", [ "v-17.92", "h-257.05" ] ],
+    [ "drv1:GND.1", "bb1:bn.2", "black", [ "v154.88", "h-257.05" ] ],
+    [ "drv1:STEP", "esp:25", "purple", [ "h-9.6", "v-163.2", "h-182.4", "v182.4" ] ],
+    [ "drv1:DIR", "esp:33", "orange", [ "h-19.2", "v-105.6", "h-163.2", "v105.6" ] ],
+    [ "drv1:RESET", "drv1:SLEEP", "black", [ "h-28.8", "v10.8", "h28.8" ] ],
+    [ "r_green:1", "bb1:bp.39", "", [ "$bb" ] ]
   ],
   "dependencies": {}
 }

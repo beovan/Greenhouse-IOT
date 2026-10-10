@@ -1,0 +1,19 @@
+{
+  "name": "Soil Sensor Breakout",
+  "author": "Smart Greenhouse",
+  "pins": [
+    "VCC",
+    "GND",
+    "SIG"
+  ],
+  "controls": [
+    {
+      "id": "moisture",
+      "label": "Soil Moisture (%)",
+      "type": "range",
+      "min": 0,
+      "max": 100,
+      "step": 1
+    }
+  ]
+}
