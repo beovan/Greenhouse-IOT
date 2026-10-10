@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "author": "Trương Văn Giáp",
+  "author": "Greenhouse Nhom 3",
   "editor": "wokwi",
   "parts": [
     {
@@ -29,7 +29,7 @@
       "id": "pot1",
       "top": -80,
       "left": 240,
-      "attrs": { "value": "50" }
+      "attrs": {}
     },
     {
       "type": "wokwi-lcd1602",
@@ -41,57 +41,57 @@
     {
       "type": "wokwi-relay-module",
       "id": "relay_fan",
-      "top": -60,
+      "top": -80,
       "left": 420,
-      "attrs": { "color": "red" }
+      "attrs": {}
     },
     {
       "type": "wokwi-relay-module",
       "id": "relay_pump",
-      "top": 60,
+      "top": 40,
       "left": 420,
-      "attrs": { "color": "blue" }
+      "attrs": {}
     },
     {
       "type": "wokwi-resistor",
       "id": "r_red",
       "top": 200,
-      "left": 360,
+      "left": 340,
       "attrs": { "value": "220" }
     },
     {
       "type": "wokwi-resistor",
       "id": "r_yellow",
-      "top": 230,
-      "left": 360,
+      "top": 240,
+      "left": 340,
       "attrs": { "value": "220" }
     },
     {
       "type": "wokwi-resistor",
       "id": "r_green",
-      "top": 260,
-      "left": 360,
+      "top": 280,
+      "left": 340,
       "attrs": { "value": "220" }
     },
     {
       "type": "wokwi-led",
       "id": "led_red",
-      "top": 180,
-      "left": 440,
+      "top": 190,
+      "left": 430,
       "attrs": { "color": "red" }
     },
     {
       "type": "wokwi-led",
       "id": "led_yellow",
-      "top": 210,
-      "left": 440,
+      "top": 230,
+      "left": 430,
       "attrs": { "color": "yellow" }
     },
     {
       "type": "wokwi-led",
       "id": "led_green",
-      "top": 240,
-      "left": 440,
+      "top": 270,
+      "left": 430,
       "attrs": { "color": "green" }
     }
   ],

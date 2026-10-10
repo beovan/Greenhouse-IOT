@@ -1,6 +1,4 @@
-#define BLYNK_TEMPLATE_ID "TMPLxxxxxx"
-#define BLYNK_TEMPLATE_NAME "GIAP's GREENHOUSE"
-#define BLYNK_AUTH_TOKEN "Dien_Token_Cua_Ban_Vao_Day"
+#include "secrets.h"
 
 #include <Arduino.h>
 #include <WiFi.h>
@@ -9,8 +7,8 @@
 #include <DHT.h>
 #include <LiquidCrystal_I2C.h>
 
-const char WIFI_SSID[] = "Wokwi-GUEST";
-const char WIFI_PASS[] = "";
+const char WIFI_SSID_CONFIG[] = WIFI_SSID;
+const char WIFI_PASS_CONFIG[] = WIFI_PASS;
 
 const int DHT_PIN = 4;
 const int SOIL_MOISTURE_PIN = 34;
@@ -41,11 +39,11 @@ bool isFanActive = false;
 bool isPumpActive = false;
 
 void activateRelay(int relayPin) {
-  digitalWrite(relayPin, LOW);
+  digitalWrite(relayPin, HIGH);
 }
 
 void deactivateRelay(int relayPin) {
-  digitalWrite(relayPin, HIGH);
+  digitalWrite(relayPin, LOW);
 }
 
 void turnOnLed(int ledPin) {
@@ -78,9 +76,42 @@ void showStartupScreen() {
   lcdDisplay.init();
   lcdDisplay.backlight();
   lcdDisplay.setCursor(0, 0);
-  lcdDisplay.print("GIAP's GREENHOUSE");
+  lcdDisplay.print("Greenhouse");
   lcdDisplay.setCursor(0, 1);
-  lcdDisplay.print("Connecting...");
+  lcdDisplay.print("Nhom 3 - Ready!");
+}
+
+void connectToWiFi() {
+  WiFi.begin(WIFI_SSID_CONFIG, WIFI_PASS_CONFIG);
+
+  lcdDisplay.clear();
+  lcdDisplay.setCursor(0, 0);
+  lcdDisplay.print("WiFi...");
+
+  unsigned long wifiTimeout = millis() + 15000;
+  while (WiFi.status() != WL_CONNECTED && millis() < wifiTimeout) {
+    delay(500);
+    lcdDisplay.print(".");
+  }
+
+  lcdDisplay.setCursor(0, 1);
+  if (WiFi.status() == WL_CONNECTED) {
+    lcdDisplay.print("WiFi OK!");
+  } else {
+    lcdDisplay.print("WiFi FAILED");
+  }
+  delay(1000);
+}
+
+void connectToBlynk() {
+  Blynk.config(BLYNK_AUTH_TOKEN);
+  Blynk.connect(5000);
+}
+
+void attemptBlynkReconnect() {
+  if (WiFi.status() == WL_CONNECTED && !Blynk.connected()) {
+    Blynk.connect(3000);
+  }
 }
 
 void readAllSensors() {
@@ -174,6 +205,9 @@ void updateLcdActuatorStatus() {
 }
 
 void sendSensorDataToBlynk() {
+  if (!Blynk.connected()) {
+    return;
+  }
   Blynk.virtualWrite(BLYNK_VPIN_TEMPERATURE, currentTemperature);
   Blynk.virtualWrite(BLYNK_VPIN_HUMIDITY, currentHumidity);
   Blynk.virtualWrite(BLYNK_VPIN_SOIL_MOISTURE, currentSoilMoisturePercent);
@@ -202,15 +236,20 @@ void setup() {
   initializeOutputPins();
   dhtSensor.begin();
   showStartupScreen();
+  delay(2000);
 
-  Blynk.begin(BLYNK_AUTH_TOKEN, WIFI_SSID, WIFI_PASS);
+  connectToWiFi();
+  connectToBlynk();
 
   lcdDisplay.clear();
 
   systemTimer.setInterval(2000L, executeSystemCycle);
+  systemTimer.setInterval(30000L, attemptBlynkReconnect);
 }
 
 void loop() {
-  Blynk.run();
+  if (Blynk.connected()) {
+    Blynk.run();
+  }
   systemTimer.run();
 }
