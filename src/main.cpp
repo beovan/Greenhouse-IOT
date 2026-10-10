@@ -3,9 +3,16 @@
 #include <Arduino.h>
 #include <WiFi.h>
 #include <WiFiClient.h>
-#include <BlynkSimpleEsp32.h>
 #include <DHT.h>
 #include <LiquidCrystal_I2C.h>
+
+#if ENABLE_BLYNK
+#include <BlynkSimpleEsp32.h>
+#endif
+
+#if ENABLE_AZURE
+#include <PubSubClient.h>
+#endif
 
 const char WIFI_SSID_CONFIG[] = WIFI_SSID;
 const char WIFI_PASS_CONFIG[] = WIFI_PASS;
@@ -21,15 +28,22 @@ const int LED_GREEN_PIN = 13;
 const float TEMPERATURE_THRESHOLD = 32.0;
 const int SOIL_MOISTURE_THRESHOLD = 40;
 
+#if ENABLE_BLYNK
 const int BLYNK_VPIN_TEMPERATURE = V0;
 const int BLYNK_VPIN_HUMIDITY = V1;
 const int BLYNK_VPIN_SOIL_MOISTURE = V2;
 const int BLYNK_VPIN_FAN_STATUS = V3;
 const int BLYNK_VPIN_PUMP_STATUS = V4;
+BlynkTimer systemTimer;
+#endif
 
 DHT dhtSensor(DHT_PIN, DHT22);
 LiquidCrystal_I2C lcdDisplay(0x27, 16, 2);
-BlynkTimer systemTimer;
+
+#if ENABLE_AZURE
+WiFiClient espClient;
+PubSubClient mqttClient(espClient);
+#endif
 
 float currentTemperature = 0;
 float currentHumidity = 0;
@@ -37,6 +51,13 @@ int currentSoilMoisturePercent = 0;
 
 bool isFanActive = false;
 bool isPumpActive = false;
+
+// Variables for timing if BlynkTimer is not used
+unsigned long lastCycleTime = 0;
+const unsigned long CYCLE_INTERVAL = 2000;
+unsigned long lastReconnectTime = 0;
+const unsigned long RECONNECT_INTERVAL = 30000;
+
 
 void activateRelay(int relayPin) {
   digitalWrite(relayPin, HIGH);
@@ -103,6 +124,7 @@ void connectToWiFi() {
   delay(1000);
 }
 
+#if ENABLE_BLYNK
 void connectToBlynk() {
   Blynk.config(BLYNK_AUTH_TOKEN);
   Blynk.connect(5000);
@@ -113,6 +135,22 @@ void attemptBlynkReconnect() {
     Blynk.connect(3000);
   }
 }
+#endif
+
+#if ENABLE_AZURE
+void connectToMQTT() {
+  mqttClient.setServer(MQTT_BROKER, MQTT_PORT);
+  if (WiFi.status() == WL_CONNECTED) {
+    mqttClient.connect(MQTT_DEVICE_ID, MQTT_USERNAME, MQTT_PASSWORD);
+  }
+}
+
+void attemptMQTTReconnect() {
+  if (WiFi.status() == WL_CONNECTED && !mqttClient.connected()) {
+    mqttClient.connect(MQTT_DEVICE_ID, MQTT_USERNAME, MQTT_PASSWORD);
+  }
+}
+#endif
 
 void readAllSensors() {
   currentTemperature = dhtSensor.readTemperature();
@@ -204,15 +242,32 @@ void updateLcdActuatorStatus() {
   }
 }
 
-void sendSensorDataToBlynk() {
-  if (!Blynk.connected()) {
-    return;
+void sendSensorDataToCloud() {
+#if ENABLE_BLYNK
+  if (Blynk.connected()) {
+    Blynk.virtualWrite(BLYNK_VPIN_TEMPERATURE, currentTemperature);
+    Blynk.virtualWrite(BLYNK_VPIN_HUMIDITY, currentHumidity);
+    Blynk.virtualWrite(BLYNK_VPIN_SOIL_MOISTURE, currentSoilMoisturePercent);
+    Blynk.virtualWrite(BLYNK_VPIN_FAN_STATUS, isFanActive ? 1 : 0);
+    Blynk.virtualWrite(BLYNK_VPIN_PUMP_STATUS, isPumpActive ? 1 : 0);
   }
-  Blynk.virtualWrite(BLYNK_VPIN_TEMPERATURE, currentTemperature);
-  Blynk.virtualWrite(BLYNK_VPIN_HUMIDITY, currentHumidity);
-  Blynk.virtualWrite(BLYNK_VPIN_SOIL_MOISTURE, currentSoilMoisturePercent);
-  Blynk.virtualWrite(BLYNK_VPIN_FAN_STATUS, isFanActive ? 1 : 0);
-  Blynk.virtualWrite(BLYNK_VPIN_PUMP_STATUS, isPumpActive ? 1 : 0);
+#endif
+
+#if ENABLE_AZURE
+  if (mqttClient.connected()) {
+    String payload = "{";
+    payload += "\"temperature\":" + String(currentTemperature, 1) + ",";
+    payload += "\"humidity\":" + String(currentHumidity, 1) + ",";
+    payload += "\"soilMoisture\":" + String(currentSoilMoisturePercent) + ",";
+    payload += "\"fanStatus\":" + String(isFanActive ? 1 : 0) + ",";
+    payload += "\"pumpStatus\":" + String(isPumpActive ? 1 : 0);
+    payload += "}";
+    
+    // Azure IoT Hub MQTT format: devices/{device_id}/messages/events/
+    String topic = "devices/" + String(MQTT_DEVICE_ID) + "/messages/events/";
+    mqttClient.publish(topic.c_str(), payload.c_str());
+  }
+#endif
 }
 
 void executeSystemCycle() {
@@ -227,7 +282,16 @@ void executeSystemCycle() {
   updateWarningLeds();
   updateLcdSensorReadings();
   updateLcdActuatorStatus();
-  sendSensorDataToBlynk();
+  sendSensorDataToCloud();
+}
+
+void checkReconnects() {
+#if ENABLE_BLYNK
+  attemptBlynkReconnect();
+#endif
+#if ENABLE_AZURE
+  attemptMQTTReconnect();
+#endif
 }
 
 void setup() {
@@ -239,17 +303,42 @@ void setup() {
   delay(2000);
 
   connectToWiFi();
+
+#if ENABLE_BLYNK
   connectToBlynk();
+  systemTimer.setInterval(CYCLE_INTERVAL, executeSystemCycle);
+  systemTimer.setInterval(RECONNECT_INTERVAL, checkReconnects);
+#endif
+
+#if ENABLE_AZURE
+  connectToMQTT();
+#endif
 
   lcdDisplay.clear();
-
-  systemTimer.setInterval(2000L, executeSystemCycle);
-  systemTimer.setInterval(30000L, attemptBlynkReconnect);
 }
 
 void loop() {
+#if ENABLE_BLYNK
   if (Blynk.connected()) {
     Blynk.run();
   }
   systemTimer.run();
+#else
+  // Nếu không dùng BlynkTimer, dùng millis() tiêu chuẩn
+  unsigned long currentMillis = millis();
+  if (currentMillis - lastCycleTime >= CYCLE_INTERVAL) {
+    lastCycleTime = currentMillis;
+    executeSystemCycle();
+  }
+  if (currentMillis - lastReconnectTime >= RECONNECT_INTERVAL) {
+    lastReconnectTime = currentMillis;
+    checkReconnects();
+  }
+#endif
+
+#if ENABLE_AZURE
+  if (mqttClient.connected()) {
+    mqttClient.loop();
+  }
+#endif
 }
