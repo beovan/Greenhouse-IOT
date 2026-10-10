@@ -1,0 +1,142 @@
+{
+  "version": 1,
+  "author": "Trương Văn Giáp",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "board-esp32-devkit-c-v4",
+      "id": "esp",
+      "top": -150,
+      "left": 0,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-breadboard",
+      "id": "bb1",
+      "top": 100,
+      "left": -140,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-dht22",
+      "id": "dht1",
+      "top": -100,
+      "left": -200,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "pot1",
+      "top": -80,
+      "left": 240,
+      "attrs": { "value": "50" }
+    },
+    {
+      "type": "wokwi-lcd1602",
+      "id": "lcd1",
+      "top": 340,
+      "left": -60,
+      "attrs": { "pins": "i2c" }
+    },
+    {
+      "type": "wokwi-relay-module",
+      "id": "relay_fan",
+      "top": -60,
+      "left": 420,
+      "attrs": { "color": "red" }
+    },
+    {
+      "type": "wokwi-relay-module",
+      "id": "relay_pump",
+      "top": 60,
+      "left": 420,
+      "attrs": { "color": "blue" }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r_red",
+      "top": 200,
+      "left": 360,
+      "attrs": { "value": "220" }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r_yellow",
+      "top": 230,
+      "left": 360,
+      "attrs": { "value": "220" }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r_green",
+      "top": 260,
+      "left": 360,
+      "attrs": { "value": "220" }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led_red",
+      "top": 180,
+      "left": 440,
+      "attrs": { "color": "red" }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led_yellow",
+      "top": 210,
+      "left": 440,
+      "attrs": { "color": "yellow" }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led_green",
+      "top": 240,
+      "left": 440,
+      "attrs": { "color": "green" }
+    }
+  ],
+  "connections": [
+    ["esp:TX", "$serialMonitor:RX", "", []],
+    ["esp:RX", "$serialMonitor:TX", "", []],
+
+    ["esp:3V3", "bb1:tp.1", "red", ["v0"]],
+    ["esp:GND.1", "bb1:tn.1", "black", ["v0"]],
+    ["esp:5V", "bb1:bp.1", "red", ["v0"]],
+    ["esp:GND.2", "bb1:bn.1", "black", ["v0"]],
+    ["bb1:tn.25", "bb1:bn.25", "black", ["v0"]],
+
+    ["dht1:VCC", "bb1:tp.5", "red", ["v0"]],
+    ["dht1:GND", "bb1:tn.5", "black", ["v0"]],
+    ["dht1:SDA", "esp:4", "green", ["v30", "h260", "v-90"]],
+
+    ["pot1:VCC", "bb1:tp.22", "red", ["v0"]],
+    ["pot1:GND", "bb1:tn.22", "black", ["v0"]],
+    ["pot1:SIG", "esp:34", "purple", ["v-240", "h-270"]],
+
+    ["lcd1:VCC", "bb1:bp.10", "red", ["h-20", "v-100"]],
+    ["lcd1:GND", "bb1:bn.10", "black", ["h-10", "v-80"]],
+    ["lcd1:SDA", "esp:21", "blue", ["h-90", "v-560", "h130", "v120"]],
+    ["lcd1:SCL", "esp:22", "orange", ["h-110", "v-540", "h135"]],
+
+    ["relay_fan:VCC", "bb1:bp.30", "red", ["v0"]],
+    ["relay_fan:GND", "bb1:bn.30", "black", ["v0"]],
+    ["relay_fan:IN", "esp:26", "cyan", ["v-150", "h-360"]],
+
+    ["relay_pump:VCC", "bb1:bp.35", "red", ["v0"]],
+    ["relay_pump:GND", "bb1:bn.35", "black", ["v0"]],
+    ["relay_pump:IN", "esp:27", "white", ["v-200", "h-340"]],
+
+    ["esp:14", "r_red:1", "red", ["v0"]],
+    ["r_red:2", "led_red:A", "red", ["v0"]],
+    ["led_red:C", "bb1:bn.40", "black", ["v0"]],
+
+    ["esp:12", "r_yellow:1", "gold", ["v0"]],
+    ["r_yellow:2", "led_yellow:A", "gold", ["v0"]],
+    ["led_yellow:C", "bb1:bn.42", "black", ["v0"]],
+
+    ["esp:13", "r_green:1", "limegreen", ["v0"]],
+    ["r_green:2", "led_green:A", "limegreen", ["v0"]],
+    ["led_green:C", "bb1:bn.44", "black", ["v0"]]
+  ],
+  "dependencies": {}
+}

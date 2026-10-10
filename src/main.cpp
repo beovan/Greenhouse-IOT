@@ -1,204 +1,216 @@
-// This version uses bit-banged SPI.
-// If you see tearing (jagged edges on the circles) try the version
-// which uses AVR's hardware SPI peripheral:
-// https://wokwi.com/arduino/projects/318868939929027156
+#define BLYNK_TEMPLATE_ID "TMPLxxxxxx"
+#define BLYNK_TEMPLATE_NAME "GIAP's GREENHOUSE"
+#define BLYNK_AUTH_TOKEN "Dien_Token_Cua_Ban_Vao_Day"
 
-#define CLK 13
-#define DIN 11
-#define CS  10
-#define X_SEGMENTS   4
-#define Y_SEGMENTS   4
-#define NUM_SEGMENTS (X_SEGMENTS * Y_SEGMENTS)
+#include <Arduino.h>
+#include <WiFi.h>
+#include <WiFiClient.h>
+#include <BlynkSimpleEsp32.h>
+#include <DHT.h>
+#include <LiquidCrystal_I2C.h>
 
-// a framebuffer to hold the state of the entire matrix of LEDs
-// laid out in raster order, with (0, 0) at the top-left
-byte fb[8 * NUM_SEGMENTS];
+const char WIFI_SSID[] = "Wokwi-GUEST";
+const char WIFI_PASS[] = "";
 
+const int DHT_PIN = 4;
+const int SOIL_MOISTURE_PIN = 34;
+const int FAN_RELAY_PIN = 26;
+const int PUMP_RELAY_PIN = 27;
+const int LED_RED_PIN = 14;
+const int LED_YELLOW_PIN = 12;
+const int LED_GREEN_PIN = 13;
 
-void shiftAll(byte send_to_address, byte send_this_data)
-{
-  digitalWrite(CS, LOW);
-  for (int i = 0; i < NUM_SEGMENTS; i++) {
-    shiftOut(DIN, CLK, MSBFIRST, send_to_address);
-    shiftOut(DIN, CLK, MSBFIRST, send_this_data);
-  }
-  digitalWrite(CS, HIGH);
+const float TEMPERATURE_THRESHOLD = 32.0;
+const int SOIL_MOISTURE_THRESHOLD = 40;
+
+const int BLYNK_VPIN_TEMPERATURE = V0;
+const int BLYNK_VPIN_HUMIDITY = V1;
+const int BLYNK_VPIN_SOIL_MOISTURE = V2;
+const int BLYNK_VPIN_FAN_STATUS = V3;
+const int BLYNK_VPIN_PUMP_STATUS = V4;
+
+DHT dhtSensor(DHT_PIN, DHT22);
+LiquidCrystal_I2C lcdDisplay(0x27, 16, 2);
+BlynkTimer systemTimer;
+
+float currentTemperature = 0;
+float currentHumidity = 0;
+int currentSoilMoisturePercent = 0;
+
+bool isFanActive = false;
+bool isPumpActive = false;
+
+void activateRelay(int relayPin) {
+  digitalWrite(relayPin, LOW);
 }
 
+void deactivateRelay(int relayPin) {
+  digitalWrite(relayPin, HIGH);
+}
+
+void turnOnLed(int ledPin) {
+  digitalWrite(ledPin, HIGH);
+}
+
+void turnOffLed(int ledPin) {
+  digitalWrite(ledPin, LOW);
+}
+
+void turnOffAllWarningLeds() {
+  turnOffLed(LED_RED_PIN);
+  turnOffLed(LED_YELLOW_PIN);
+  turnOffLed(LED_GREEN_PIN);
+}
+
+void initializeOutputPins() {
+  pinMode(FAN_RELAY_PIN, OUTPUT);
+  pinMode(PUMP_RELAY_PIN, OUTPUT);
+  pinMode(LED_RED_PIN, OUTPUT);
+  pinMode(LED_YELLOW_PIN, OUTPUT);
+  pinMode(LED_GREEN_PIN, OUTPUT);
+
+  deactivateRelay(FAN_RELAY_PIN);
+  deactivateRelay(PUMP_RELAY_PIN);
+  turnOffAllWarningLeds();
+}
+
+void showStartupScreen() {
+  lcdDisplay.init();
+  lcdDisplay.backlight();
+  lcdDisplay.setCursor(0, 0);
+  lcdDisplay.print("GIAP's GREENHOUSE");
+  lcdDisplay.setCursor(0, 1);
+  lcdDisplay.print("Connecting...");
+}
+
+void readAllSensors() {
+  currentTemperature = dhtSensor.readTemperature();
+  currentHumidity = dhtSensor.readHumidity();
+
+  int rawAnalogValue = analogRead(SOIL_MOISTURE_PIN);
+  currentSoilMoisturePercent = map(rawAnalogValue, 0, 4095, 0, 100);
+}
+
+bool isSensorDataValid() {
+  return !isnan(currentTemperature) && !isnan(currentHumidity);
+}
+
+bool isTemperatureTooHigh() {
+  return currentTemperature > TEMPERATURE_THRESHOLD;
+}
+
+bool isSoilTooDry() {
+  return currentSoilMoisturePercent < SOIL_MOISTURE_THRESHOLD;
+}
+
+void controlFanBasedOnTemperature() {
+  if (isTemperatureTooHigh()) {
+    activateRelay(FAN_RELAY_PIN);
+    isFanActive = true;
+  } else {
+    deactivateRelay(FAN_RELAY_PIN);
+    isFanActive = false;
+  }
+}
+
+void controlPumpBasedOnSoilMoisture() {
+  if (isSoilTooDry()) {
+    activateRelay(PUMP_RELAY_PIN);
+    isPumpActive = true;
+  } else {
+    deactivateRelay(PUMP_RELAY_PIN);
+    isPumpActive = false;
+  }
+}
+
+void updateWarningLeds() {
+  turnOffAllWarningLeds();
+
+  if (isTemperatureTooHigh()) {
+    turnOnLed(LED_RED_PIN);
+  }
+
+  if (isSoilTooDry()) {
+    turnOnLed(LED_YELLOW_PIN);
+  }
+
+  if (!isTemperatureTooHigh() && !isSoilTooDry()) {
+    turnOnLed(LED_GREEN_PIN);
+  }
+}
+
+void updateLcdSensorReadings() {
+  lcdDisplay.setCursor(0, 0);
+  lcdDisplay.print("T:");
+  lcdDisplay.print(currentTemperature, 1);
+  lcdDisplay.print((char)223);
+  lcdDisplay.print("C ");
+
+  lcdDisplay.setCursor(9, 0);
+  lcdDisplay.print("H:");
+  lcdDisplay.print(currentHumidity, 0);
+  lcdDisplay.print("% ");
+}
+
+void updateLcdActuatorStatus() {
+  lcdDisplay.setCursor(0, 1);
+  lcdDisplay.print("S:");
+  lcdDisplay.print(currentSoilMoisturePercent);
+  lcdDisplay.print("% ");
+
+  lcdDisplay.setCursor(7, 1);
+  if (isFanActive) {
+    lcdDisplay.print("F:ON ");
+  } else {
+    lcdDisplay.print("F:OFF");
+  }
+
+  lcdDisplay.setCursor(13, 1);
+  if (isPumpActive) {
+    lcdDisplay.print("P:Y");
+  } else {
+    lcdDisplay.print("P:N");
+  }
+}
+
+void sendSensorDataToBlynk() {
+  Blynk.virtualWrite(BLYNK_VPIN_TEMPERATURE, currentTemperature);
+  Blynk.virtualWrite(BLYNK_VPIN_HUMIDITY, currentHumidity);
+  Blynk.virtualWrite(BLYNK_VPIN_SOIL_MOISTURE, currentSoilMoisturePercent);
+  Blynk.virtualWrite(BLYNK_VPIN_FAN_STATUS, isFanActive ? 1 : 0);
+  Blynk.virtualWrite(BLYNK_VPIN_PUMP_STATUS, isPumpActive ? 1 : 0);
+}
+
+void executeSystemCycle() {
+  readAllSensors();
+
+  if (!isSensorDataValid()) {
+    return;
+  }
+
+  controlFanBasedOnTemperature();
+  controlPumpBasedOnSoilMoisture();
+  updateWarningLeds();
+  updateLcdSensorReadings();
+  updateLcdActuatorStatus();
+  sendSensorDataToBlynk();
+}
 
 void setup() {
   Serial.begin(115200);
-  pinMode(CLK, OUTPUT);
-  pinMode(DIN, OUTPUT);
-  pinMode(CS, OUTPUT);
 
-  // Setup each MAX7219
-  shiftAll(0x0f, 0x00); //display test register - test mode off
-  shiftAll(0x0b, 0x07); //scan limit register - display digits 0 thru 7
-  shiftAll(0x0c, 0x01); //shutdown register - normal operation
-  shiftAll(0x0a, 0x0f); //intensity register - max brightness
-  shiftAll(0x09, 0x00); //decode mode register - No decode
+  initializeOutputPins();
+  dhtSensor.begin();
+  showStartupScreen();
+
+  Blynk.begin(BLYNK_AUTH_TOKEN, WIFI_SSID, WIFI_PASS);
+
+  lcdDisplay.clear();
+
+  systemTimer.setInterval(2000L, executeSystemCycle);
 }
-
 
 void loop() {
-  static int16_t sx1 = 15 << 8, sx2 = sx1, sy1, sy2;
-  sx1 = sx1 - (sy1 >> 6);
-  sy1 = sy1 + (sx1 >> 6);
-  sx2 = sx2 - (sy2 >> 5);
-  sy2 = sy2 + (sx2 >> 5);
-
-  static byte travel = 0;
-  travel--;
-  byte *dst = fb;
-  byte output = 0;
-  int8_t x_offset = (sx1 >> 8) - X_SEGMENTS * 4;
-  int8_t y_offset = (sx2 >> 8) - Y_SEGMENTS * 4;
-
-  uint8_t  screenx, screeny, xroot, yroot;
-  uint16_t xsumsquares, ysumsquares, xnextsquare, ynextsquare;
-  int8_t   x, y;
-
-  // offset the origin in screen space
-  x = x_offset;
-  y = y_offset;
-  ysumsquares = x_offset * x_offset + y * y;
-  yroot = int(sqrtf(ysumsquares));
-  ynextsquare = yroot*yroot;
-
-  // Quadrant II (top-left)
-  screeny = Y_SEGMENTS * 8;
-  while (y < 0 && screeny) {
-    x = x_offset;
-    screenx = X_SEGMENTS * 8;
-    xsumsquares = ysumsquares;
-    xroot = yroot;
-    if (x < 0) {
-      xnextsquare = xroot * xroot;
-      while (x < 0 && screenx) {
-        screenx--;
-        output <<= 1;
-        output |= ((xroot + travel) & 8) >> 3;
-        if (!(screenx & 7))
-          *dst++ = output;
-        xsumsquares += 2 * x++ + 1;
-        if (xsumsquares < xnextsquare)
-          xnextsquare -= 2 * xroot-- - 1;
-      }
-    }
-    // Quadrant I (top right)
-    if (screenx) {
-      xnextsquare = (xroot + 1) * (xroot + 1);
-      while (screenx) {
-        screenx--;
-        output <<= 1;
-        output |= ((xroot + travel) & 8) >> 3;
-        if (!(screenx & 7))
-          *dst++ = output;
-        xsumsquares += 2 * x++ + 1;
-        if (xsumsquares >= xnextsquare)
-          xnextsquare += 2 * ++xroot + 1;
-      }
-    }
-    ysumsquares += 2 * y++ + 1;
-    if (ysumsquares < ynextsquare)
-      ynextsquare -= 2 * yroot-- - 1;
-    screeny--;
-  }
-  // Quadrant III (bottom left)
-  ynextsquare = (yroot + 1) * (yroot + 1);
-  while (screeny) {
-    x = x_offset;
-    screenx = X_SEGMENTS * 8;
-    xsumsquares = ysumsquares;
-    xroot = yroot;
-    if (x < 0) {
-      xnextsquare = xroot * xroot;
-      while (x < 0 && screenx) {
-        screenx--;
-        output <<= 1;
-        output |= ((xroot + travel) & 8) >> 3;
-        if (!(screenx & 7))
-          *dst++ = output;
-        xsumsquares += 2 * x++ + 1;
-        if (xsumsquares < xnextsquare)
-          xnextsquare -= 2 * xroot-- - 1;
-      }
-    }
-    // Quadrant IV (bottom right)
-    if (screenx) {
-      xnextsquare = (xroot + 1) * (xroot + 1);
-      while (screenx--) {
-        output <<= 1;
-        output |= ((xroot + travel) & 8) >> 3;
-        if (!(screenx & 7))
-          *dst++ = output;
-        xsumsquares += 2 * x++ + 1;
-        if (xsumsquares >= xnextsquare)
-          xnextsquare += 2 * ++xroot + 1;
-      }
-    }
-    ysumsquares += 2 * y++ + 1;
-    if (ysumsquares >= ynextsquare)
-      ynextsquare += 2 * ++yroot + 1;
-    screeny--;
-  }
-
-  show();
-}
-
-
-void set_pixel(uint8_t x, uint8_t y, uint8_t mode) {
-  byte *addr = &fb[x / 8 + y * X_SEGMENTS];
-  byte mask = 128 >> (x % 8);
-  switch (mode) {
-    case 0: // clear pixel
-      *addr &= ~mask;
-      break;
-    case 1: // plot pixel
-      *addr |= mask;
-      break;
-    case 2: // XOR pixel
-      *addr ^= mask;
-      break;
-  }
-}
-
-
-void safe_pixel(uint8_t x, uint8_t y, uint8_t mode) {
-  if ((x >= X_SEGMENTS * 8) || (y >= Y_SEGMENTS * 8))
-    return;
-  set_pixel(x, y, mode);
-}
-
-
-// turn off every LED in the framebuffer
-void clear() {
-  byte *addr = fb;
-  for (byte i = 0; i < 8 * NUM_SEGMENTS; i++)
-    *addr++ = 0;
-}
-
-
-// send the raster order framebuffer in the correct order
-// for the boustrophedon layout of daisy-chained MAX7219s
-void show() {
-  for (byte row = 0; row < 8; row++) {
-    digitalWrite(CS, LOW);
-    byte segment = NUM_SEGMENTS;
-    while (segment--) {
-      byte x = segment % X_SEGMENTS;
-      byte y = segment / X_SEGMENTS * 8;
-      byte addr = (row + y) * X_SEGMENTS;
-
-      if (segment & X_SEGMENTS) { // odd rows of segments
-        shiftOut(DIN, CLK, MSBFIRST, 8 - row);
-        shiftOut(DIN, CLK, LSBFIRST, fb[addr + x]);
-      } else { // even rows of segments
-        shiftOut(DIN, CLK, MSBFIRST, 1 + row);
-        shiftOut(DIN, CLK, MSBFIRST, fb[addr - x + X_SEGMENTS - 1]);
-      }
-    }
-    digitalWrite(CS, HIGH);
-  }
+  Blynk.run();
+  systemTimer.run();
 }
