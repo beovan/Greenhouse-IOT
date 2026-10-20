@@ -1,6 +1,8 @@
 #include "secrets.h"
 
 #include <Arduino.h>
+#include "soc/soc.h"
+#include "soc/rtc_cntl_reg.h"
 #include <WiFi.h>
 #include <WiFiClient.h>
 #include <DHT.h>
@@ -99,15 +101,23 @@ void initializeOutputPins() {
 }
 
 void showStartupScreen() {
+  Serial.println("\n=================================");
+  Serial.println("  NHA KINH THONG MINH - NHOM 3  ");
+  Serial.println("=================================");
+  Serial.println("[SYSTEM] Dang khoi tao man hinh LCD...");
   lcdDisplay.init();
   lcdDisplay.backlight();
   lcdDisplay.setCursor(0, 0);
   lcdDisplay.print("Greenhouse");
   lcdDisplay.setCursor(0, 1);
   lcdDisplay.print("Nhom 3 - Ready!");
+  Serial.println("[SYSTEM] Khoi tao LCD thanh cong!");
 }
 
 void connectToWiFi() {
+  Serial.print("[WIFI] Dang ket noi toi WiFi: ");
+  Serial.println(WIFI_SSID_CONFIG);
+
   WiFi.begin(WIFI_SSID_CONFIG, WIFI_PASS_CONFIG);
 
   lcdDisplay.clear();
@@ -117,13 +127,18 @@ void connectToWiFi() {
   unsigned long wifiTimeout = millis() + 15000;
   while (WiFi.status() != WL_CONNECTED && millis() < wifiTimeout) {
     delay(500);
+    Serial.print(".");
     lcdDisplay.print(".");
   }
+  Serial.println();
 
   lcdDisplay.setCursor(0, 1);
   if (WiFi.status() == WL_CONNECTED) {
+    Serial.print("[WIFI] Ket noi WiFi thanh cong! IP: ");
+    Serial.println(WiFi.localIP());
     lcdDisplay.print("WiFi OK!");
   } else {
+    Serial.println("[WIFI] Ket noi WiFi THAT BAI! (Kiem tra lai SSID & Pass trong secrets.h)");
     lcdDisplay.print("WiFi FAILED");
   }
   delay(1000);
@@ -291,8 +306,13 @@ void executeSystemCycle() {
   readAllSensors();
 
   if (!isSensorDataValid()) {
+    Serial.println("[CANH BAO] Khong doc duoc DHT22! (Kiem tra lai day tin hieu chan D4, 3V3 va GND)");
     return;
   }
+
+  Serial.printf("[SENSOR] Nhiet do: %.1f C | Do am: %.1f %% | Dat: %d %% | Quat: %s | Bom: %s\n", 
+                currentTemperature, currentHumidity, currentSoilMoisturePercent,
+                isFanActive ? "BAT" : "TAT", isPumpActive ? "BAT" : "TAT");
 
   controlFanBasedOnTemperature();
   controlPumpBasedOnSoilMoisture();
@@ -312,7 +332,10 @@ void checkReconnects() {
 }
 
 void setup() {
+  WRITE_PERI_REG(RTC_CNTL_BROWN_OUT_REG, 0); // Vô hiệu hóa brownout detector để tránh reset do sụt áp nguồn USB
   Serial.begin(115200);
+  delay(1000); // Chờ cổng Serial ổn định
+  Serial.println("\n[ESP32] He thong nha kinh khoi dong...");
 
   initializeOutputPins();
   
@@ -337,6 +360,7 @@ void setup() {
 #endif
 
   lcdDisplay.clear();
+  Serial.println("[ESP32] Da hoan tat setup! Bat dau chu ky giam sat (loop)...");
 }
 
 void loop() {
