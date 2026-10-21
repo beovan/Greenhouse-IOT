@@ -177,11 +177,17 @@ void readAllSensors() {
   currentHumidity = dhtSensor.readHumidity();
 
   int rawAnalogValue = analogRead(SOIL_MOISTURE_PIN);
-  currentSoilMoisturePercent = map(rawAnalogValue, 0, 4095, 0, 100);
+  // Đảo ngược: 4095 (khô/không cắm) = 0%, ~1500 (nhúng nước) = 100%
+  currentSoilMoisturePercent = map(rawAnalogValue, 4095, 1500, 0, 100);
+  currentSoilMoisturePercent = constrain(currentSoilMoisturePercent, 0, 100);
 }
 
 bool isSensorDataValid() {
-  return !isnan(currentTemperature) && !isnan(currentHumidity);
+  // DHT22: Dải đo hợp lệ 0-80°C và 0-100% độ ẩm
+  if (isnan(currentTemperature) || isnan(currentHumidity)) return false;
+  if (currentTemperature < -10 || currentTemperature > 80) return false;
+  if (currentHumidity < 0 || currentHumidity > 100) return false;
+  return true;
 }
 
 bool isTemperatureTooHigh() {
@@ -240,38 +246,29 @@ void updateWarningLeds() {
   }
 }
 
-void updateLcdSensorReadings() {
+void updateLcd() {
+  // Line 1: "Tmp:31.5C  RH:61%"  (16 chars)
   lcdDisplay.setCursor(0, 0);
-  lcdDisplay.print("T:");
+  lcdDisplay.print("Tmp:");
   lcdDisplay.print(currentTemperature, 1);
-  lcdDisplay.print((char)223);
-  lcdDisplay.print("C ");
-
-  lcdDisplay.setCursor(9, 0);
-  lcdDisplay.print("H:");
-  lcdDisplay.print(currentHumidity, 0);
+  lcdDisplay.print("C  ");
+  lcdDisplay.setCursor(10, 0);
+  lcdDisplay.print("RH:");
+  lcdDisplay.print((int)currentHumidity);
   lcdDisplay.print("% ");
-}
 
-void updateLcdActuatorStatus() {
+  // Line 2: "S:55%  F:ON P:ON"  (16 chars)
+  // S = Soil Moisture | F = Fan | P = Pump
   lcdDisplay.setCursor(0, 1);
   lcdDisplay.print("S:");
   lcdDisplay.print(currentSoilMoisturePercent);
-  lcdDisplay.print("% ");
-
+  lcdDisplay.print("%   "); // 3 trailing spaces de xoa chu cu (1-3 chu so)
   lcdDisplay.setCursor(7, 1);
-  if (isFanActive) {
-    lcdDisplay.print("F:ON ");
-  } else {
-    lcdDisplay.print("F:OFF");
-  }
-
-  lcdDisplay.setCursor(13, 1);
-  if (isPumpActive) {
-    lcdDisplay.print("P:Y");
-  } else {
-    lcdDisplay.print("P:N");
-  }
+  lcdDisplay.print("F:");
+  lcdDisplay.print(isFanActive ? "ON" : "OF");
+  lcdDisplay.setCursor(12, 1);
+  lcdDisplay.print("P:");
+  lcdDisplay.print(isPumpActive ? "ON" : "OF");
 }
 
 void sendSensorDataToCloud() {
@@ -317,8 +314,7 @@ void executeSystemCycle() {
   controlFanBasedOnTemperature();
   controlPumpBasedOnSoilMoisture();
   updateWarningLeds();
-  updateLcdSensorReadings();
-  updateLcdActuatorStatus();
+  updateLcd();
   sendSensorDataToCloud();
 }
 
