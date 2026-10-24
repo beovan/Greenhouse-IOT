@@ -1,6 +1,7 @@
 #include "secrets.h"
 
 #include <Arduino.h>
+#include <Wire.h>
 #include "soc/soc.h"
 #include "soc/rtc_cntl_reg.h"
 #include <WiFi.h>
@@ -105,12 +106,15 @@ void showStartupScreen() {
   Serial.println("  NHA KINH THONG MINH - NHOM 3  ");
   Serial.println("=================================");
   Serial.println("[SYSTEM] Dang khoi tao man hinh LCD...");
+  Wire.begin(21, 22);
+  Wire.setClock(50000); // 50kHz: xung I2C on dinh cao, chong nhieu tot
   lcdDisplay.init();
   lcdDisplay.backlight();
+  lcdDisplay.clear();
   lcdDisplay.setCursor(0, 0);
-  lcdDisplay.print("Greenhouse");
+  lcdDisplay.print("Greenhouse Smart");
   lcdDisplay.setCursor(0, 1);
-  lcdDisplay.print("Nhom 3 - Ready!");
+  lcdDisplay.print("Nhom 3 - Ready! ");
   Serial.println("[SYSTEM] Khoi tao LCD thanh cong!");
 }
 
@@ -120,15 +124,15 @@ void connectToWiFi() {
 
   WiFi.begin(WIFI_SSID_CONFIG, WIFI_PASS_CONFIG);
 
-  lcdDisplay.clear();
   lcdDisplay.setCursor(0, 0);
-  lcdDisplay.print("WiFi...");
+  lcdDisplay.print("Connecting WiFi ");
+  lcdDisplay.setCursor(0, 1);
+  lcdDisplay.print("Please wait...  ");
 
   unsigned long wifiTimeout = millis() + 15000;
   while (WiFi.status() != WL_CONNECTED && millis() < wifiTimeout) {
     delay(500);
     Serial.print(".");
-    lcdDisplay.print(".");
   }
   Serial.println();
 
@@ -136,10 +140,10 @@ void connectToWiFi() {
   if (WiFi.status() == WL_CONNECTED) {
     Serial.print("[WIFI] Ket noi WiFi thanh cong! IP: ");
     Serial.println(WiFi.localIP());
-    lcdDisplay.print("WiFi OK!");
+    lcdDisplay.print("WiFi Connected! ");
   } else {
     Serial.println("[WIFI] Ket noi WiFi THAT BAI! (Kiem tra lai SSID & Pass trong secrets.h)");
-    lcdDisplay.print("WiFi FAILED");
+    lcdDisplay.print("WiFi Failed!    ");
   }
   delay(1000);
 }
@@ -173,8 +177,16 @@ void attemptMQTTReconnect() {
 #endif
 
 void readAllSensors() {
-  currentTemperature = dhtSensor.readTemperature();
-  currentHumidity = dhtSensor.readHumidity();
+  float temp = dhtSensor.readTemperature();
+  float hum = dhtSensor.readHumidity();
+
+  // Chi cap nhat khi doc duoc gia tri hop le, tranh bi NaN lam loi LCD/he thong
+  if (!isnan(temp) && temp >= -10.0 && temp <= 80.0) {
+    currentTemperature = temp;
+  }
+  if (!isnan(hum) && hum >= 0.0 && hum <= 100.0) {
+    currentHumidity = hum;
+  }
 
   int rawAnalogValue = analogRead(SOIL_MOISTURE_PIN);
   // Đảo ngược: 4095 (khô/không cắm) = 0%, ~1500 (nhúng nước) = 100%
@@ -247,28 +259,22 @@ void updateWarningLeds() {
 }
 
 void updateLcd() {
-  // Line 1: "Tmp:31.5C  RH:61%"  (16 chars)
-  lcdDisplay.setCursor(0, 0);
-  lcdDisplay.print("Tmp:");
-  lcdDisplay.print(currentTemperature, 1);
-  lcdDisplay.print("C  ");
-  lcdDisplay.setCursor(10, 0);
-  lcdDisplay.print("RH:");
-  lcdDisplay.print((int)currentHumidity);
-  lcdDisplay.print("% ");
+  char line1[17];
+  char line2[17];
 
-  // Line 2: "S:55%  F:ON P:ON"  (16 chars)
-  // S = Soil Moisture | F = Fan | P = Pump
+  // Line 1: "T:28.8C  H: 69% " (Chinh xac 16 ky tu, khong tran man hinh)
+  snprintf(line1, sizeof(line1), "T:%4.1fC  H:%3d%% ", currentTemperature, (int)currentHumidity);
+
+  // Line 2: "S:  0% F:OF P:ON" (Chinh xac 16 ky tu: S = Soil, F = Fan, P = Pump)
+  snprintf(line2, sizeof(line2), "S:%3d%% F:%s P:%s", 
+           currentSoilMoisturePercent, 
+           isFanActive ? "ON" : "OF", 
+           isPumpActive ? "ON" : "OF");
+
+  lcdDisplay.setCursor(0, 0);
+  lcdDisplay.print(line1);
   lcdDisplay.setCursor(0, 1);
-  lcdDisplay.print("S:");
-  lcdDisplay.print(currentSoilMoisturePercent);
-  lcdDisplay.print("%   "); // 3 trailing spaces de xoa chu cu (1-3 chu so)
-  lcdDisplay.setCursor(7, 1);
-  lcdDisplay.print("F:");
-  lcdDisplay.print(isFanActive ? "ON" : "OF");
-  lcdDisplay.setCursor(12, 1);
-  lcdDisplay.print("P:");
-  lcdDisplay.print(isPumpActive ? "ON" : "OF");
+  lcdDisplay.print(line2);
 }
 
 void sendSensorDataToCloud() {
@@ -303,8 +309,7 @@ void executeSystemCycle() {
   readAllSensors();
 
   if (!isSensorDataValid()) {
-    Serial.println("[CANH BAO] Khong doc duoc DHT22! (Kiem tra lai day tin hieu chan D4, 3V3 va GND)");
-    return;
+    Serial.println("[CANH BAO] Khong doc duoc DHT22! (Giu nguyen gia tri cu de tiep tuc giam sat dat & LCD)");
   }
 
   Serial.printf("[SENSOR] Nhiet do: %.1f C | Do am: %.1f %% | Dat: %d %% | Quat: %s | Bom: %s\n", 
