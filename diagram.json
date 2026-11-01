@@ -99,6 +99,13 @@
       "attrs": {}
     },
     {
+      "type": "wokwi-slide-switch",
+      "id": "sw2",
+      "top": -220,
+      "left": 590,
+      "attrs": {}
+    },
+    {
       "type": "wokwi-capacitor",
       "id": "cap1",
       "top": 148,
@@ -174,7 +181,8 @@
     [ "drv1:RESET", "drv1:SLEEP", "black", [ "h-28.8", "v10.8", "h28.8" ] ],
 
     [ "buz1:1", "bb1:bn.48", "black", [ "v200", "h-500" ] ],
-    [ "buz1:2", "esp:D19", "red", [ "v-30", "h-580", "v135" ] ],
+    [ "buz1:2", "sw2:2", "purple", [ "h-10", "v0" ] ],
+    [ "sw2:1", "esp:D19", "purple", [ "v-50", "h-575", "v110" ] ],
 
     [ "sw1:1", "bb1:bp.45", "red", [ "v180", "h-490" ] ],
     [ "sw1:2", "relay_pump:COM", "orange", [ "h-20", "v0" ] ],

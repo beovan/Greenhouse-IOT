@@ -280,14 +280,50 @@ void updateWarningLeds() {
   }
 }
 
-// Còi chíp 1N4007 — kêu khi nhiệt độ cao HOẶC đất quá khô
-// Buzzer chân (+) → D19, chân (-) → GND
+// Còi chíp: kêu ngắt quãng (beep nhịp) khi có cảnh báo để không ngâm dòng gây sụt áp LCD
+unsigned long lastBuzzerToggleTime = 0;
+bool buzzerCurrentState = false;
+
 void updateBuzzer() {
   bool alarmCondition = isTemperatureTooHigh() || isSoilTooDry();
-  digitalWrite(BUZZER_PIN, alarmCondition ? HIGH : LOW);
+  
+  if (!alarmCondition) {
+    if (buzzerCurrentState) {
+      digitalWrite(BUZZER_PIN, LOW);
+      buzzerCurrentState = false;
+    }
+    return;
+  }
+
+  // Kêu ngắt quãng: 300ms kêu, 700ms nghỉ để giảm tải nguồn và chống sụt áp
+  unsigned long now = millis();
+  unsigned long interval = buzzerCurrentState ? 300 : 700;
+  if (now - lastBuzzerToggleTime >= interval) {
+    lastBuzzerToggleTime = now;
+    buzzerCurrentState = !buzzerCurrentState;
+    digitalWrite(BUZZER_PIN, buzzerCurrentState ? HIGH : LOW);
+  }
+}
+
+// Biến đếm để tự động "hồi sinh" LCD nếu bị xung nhiễu làm trượt thanh ghi
+int lcdRefreshCounter = 0;
+
+void recoverLcdIfNeeded() {
+  // Mỗi 10 chu kỳ (~25s), hoặc khi vừa có thao tác đóng/ngắt Bơm/Quạt,
+  // tái khởi động lại chế độ 4-bit của LCD để xóa sạch ký tự rác/giun dế
+  Wire.beginTransmission(0x27);
+  byte error = Wire.endTransmission();
+
+  if (error != 0 || ++lcdRefreshCounter >= 10) {
+    lcdRefreshCounter = 0;
+    lcdDisplay.init();
+    lcdDisplay.backlight();
+  }
 }
 
 void updateLcd() {
+  recoverLcdIfNeeded();
+
   char line1[17];
   char line2[17];
 
@@ -420,4 +456,7 @@ void loop() {
 
   // Hàm này phải được gọi liên tục trong loop() để động cơ bước quay mượt mà
   roofStepper.run();
+
+  // Cập nhật nhịp kêu còi báo động (ngắt quãng để không sụt áp)
+  updateBuzzer();
 }

@@ -27,7 +27,7 @@ Dữ liệu được gửi lên Blynk Cloud để theo dõi từ xa qua điện 
 | 13 | Máy bơm mini 5V DC | 1 | Tưới nước | Nối qua Relay kênh 2 (NO2) |
 | 14 | Nguồn 5V (Adapter hoặc USB) | 1 | Cấp nguồn cho toàn bộ | Sạc điện thoại 5V/2A là đủ |
 | 15 | **Tụ hóa 470µF / 16V** | 1 | Lọc nguồn, chống sụt áp khi bơm/quạt chạy | (+) → VIN 5V, (−) → GND |
-| 16 | **Công tắc gạt SS12D00** | 1 | Khóa nguồn máy bơm lúc khởi động chống loạn LCD | Chân 1 → VIN 5V, Chân 2 → COM2 Relay |
+| 16 | **Công tắc gạt SS12D00** | 2 | SW1: Khóa nguồn máy bơm lúc khởi động · SW2: Tắt tiếng còi | SW1: Chân1→VIN, Chân2→COM2 Relay · SW2: Chân1→D19, Chân2→Buzzer(+) |
 | 17 | **Diode 1N4007** | 2 | Dập xung ngược EMF bơm & quạt, chống nhiễu LCD | Vạch bạc → NO1/NO2 Relay; đầu đen → GND |
 | 18 | **Còi chíp / Buzzer 5V** | 1 | Báo động khi nhiệt độ cao hoặc đất khô | (+) → D19, (−) → GND |
 
@@ -162,13 +162,16 @@ ESP32 D12 ──── R 220Ω ──── LED Vàng (+)   ──── GND   (
 ESP32 D13 ──── R 220Ω ──── LED Xanh lá (+) ──── GND   (Bình thường)
 ```
 
-### 6. Còi chíp / Buzzer báo động
+### 6. Còi chíp / Buzzer báo động + Công tắc tắt tiếng (SW2)
 ```
-Buzzer         ESP32 / Breadboard
- (+) dài ────  D19  (Tín hiệu điều khiển từ ESP32)
- (−) ngắn ───  GND  (Vạch xanh Breadboard)
+Buzzer / SW2    ESP32 / Breadboard
+ ESP32 D19  ─── SW2 Chân 1 (vào)
+ SW2 Chân 2 ─── Buzzer (+) dài
+ SW2 Chân 3 ─── (để trống)
+ Buzzer (−) ─── GND (Vạch xanh Breadboard)
 ```
 > Buzzer kêu khi nhiệt độ > 32°C **HOẶC** đất ẩm < 40% — đồng thời với LED đỏ/vàng.
+> Gạt **SW2 về Chân 3** → Còi câm hoàn toàn (im lặng trong giờ học/đêm).
 
 ### 7. Tụ hóa 470µF (Lọc nguồn)
 ```
@@ -178,15 +181,25 @@ Tụ hóa 470µF   Breadboard
 ```
 > ⚠️ Tụ **có cực** — nhìn vạch trắng/xám trên thân là cực âm (−). Cắm ngược → tụ nổ!
 
-### 8. Công tắc gạt SS12D00 (Khóa nguồn máy bơm)
+### 8. Công tắc gạt SS12D00 — 2 con
+
+**SW1 — Khóa nguồn Máy bơm:**
 ```
-SS12D00        Mô tả
- Chân 1 (trái) ── Vạch đỏ VIN 5V (nguồn vào)
- Chân 2 (giữa) ── COM2 của Relay (nguồn cấp cho bơm)
- Chân 3 (phải) ── Để trống
+SW1 Chân 1 (trái) ── Vạch đỏ VIN 5V (nguồn vào)
+SW1 Chân 2 (giữa) ── COM2 của Relay (nguồn cấp cho bơm)
+SW1 Chân 3 (phải) ── Để trống
 ```
-> Gạt sang phía Chân 3 → **Bơm bị cắt điện** (an toàn khi khởi động).
-> Gạt sang phía Chân 1 → **Bơm hoạt động** bình thường theo điều khiển Relay.
+> Gạt về Chân 3 → **Bơm bị cắt điện** (an toàn khi khởi động).
+> Gạt về Chân 1 → **Bơm hoạt động** bình thường theo điều khiển Relay.
+
+**SW2 — Tắt tiếng Còi:**
+```
+SW2 Chân 1 (trái) ── ESP32 D19 (tín hiệu báo động)
+SW2 Chân 2 (giữa) ── Buzzer chân (+)
+SW2 Chân 3 (phải) ── Để trống
+```
+> Gạt về Chân 3 → **Còi câm** (im lặng trong giờ học/đêm).
+> Gạt về Chân 1 → **Còi hoạt động** bình thường khi có cảnh báo.
 
 ### 9. Diode 1N4007 (Dập xung nhiễu EMF)
 ```
