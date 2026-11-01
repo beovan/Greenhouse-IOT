@@ -28,6 +28,7 @@ const int PUMP_RELAY_PIN = 27;
 const int LED_RED_PIN = 14;
 const int LED_YELLOW_PIN = 12;
 const int LED_GREEN_PIN = 13;
+const int BUZZER_PIN = 19;   // Còi chíp báo động — chân dương (+) → D19
 const int STEP_PIN = 25;
 const int DIR_PIN = 33;
 
@@ -62,7 +63,7 @@ bool isRoofOpen = false;
 
 // Variables for timing if BlynkTimer is not used
 unsigned long lastCycleTime = 0;
-const unsigned long CYCLE_INTERVAL = 2000;
+const unsigned long CYCLE_INTERVAL = 2500; // DHT22 can >= 2s giua 2 lan doc
 unsigned long lastReconnectTime = 0;
 const unsigned long RECONNECT_INTERVAL = 30000;
 
@@ -95,10 +96,12 @@ void initializeOutputPins() {
   pinMode(LED_RED_PIN, OUTPUT);
   pinMode(LED_YELLOW_PIN, OUTPUT);
   pinMode(LED_GREEN_PIN, OUTPUT);
+  pinMode(BUZZER_PIN, OUTPUT);      // Còi chíp báo động
 
   deactivateRelay(FAN_RELAY_PIN);
   deactivateRelay(PUMP_RELAY_PIN);
   turnOffAllWarningLeds();
+  digitalWrite(BUZZER_PIN, LOW);    // Tắt còi lúc khởi động
 }
 
 void showStartupScreen() {
@@ -150,7 +153,11 @@ void connectToWiFi() {
 
 #if ENABLE_BLYNK
 void connectToBlynk() {
-  Blynk.config(BLYNK_AUTH_TOKEN);
+  Blynk.config(BLYNK_AUTH_TOKEN); // luon config de lan reconnect sau con dung duoc
+  if (WiFi.status() != WL_CONNECTED) {
+    Serial.print("[BLYNK] Bo qua vi chua co WiFi\r\n");
+    return;
+  }
   Blynk.connect(5000);
 }
 
@@ -232,11 +239,26 @@ void controlFanBasedOnTemperature() {
   }
 }
 
+// Dat true khi da mua du linh kien (nguon rieng, tu, diode, cong tac SS12D00) de bat lai bom
+const bool ENABLE_PUMP = true;
+
+const int SOIL_PUMP_OFF_THRESHOLD = 55;            // tat bom khi dat >= 55% (hysteresis)
+const unsigned long PUMP_MIN_ON_TIME = 5000;       // bom chay toi thieu 5s, tranh dong/ngat lien tuc
+unsigned long pumpStartTime = 0;
+
 void controlPumpBasedOnSoilMoisture() {
-  if (isSoilTooDry()) {
+  if (!ENABLE_PUMP) {
+    deactivateRelay(PUMP_RELAY_PIN);
+    isPumpActive = false;
+    return;
+  }
+  if (!isPumpActive && isSoilTooDry()) {
     activateRelay(PUMP_RELAY_PIN);
     isPumpActive = true;
-  } else {
+    pumpStartTime = millis();
+  } else if (isPumpActive &&
+             currentSoilMoisturePercent >= SOIL_PUMP_OFF_THRESHOLD &&
+             millis() - pumpStartTime >= PUMP_MIN_ON_TIME) {
     deactivateRelay(PUMP_RELAY_PIN);
     isPumpActive = false;
   }
@@ -256,6 +278,13 @@ void updateWarningLeds() {
   if (!isTemperatureTooHigh() && !isSoilTooDry()) {
     turnOnLed(LED_GREEN_PIN);
   }
+}
+
+// Còi chíp 1N4007 — kêu khi nhiệt độ cao HOẶC đất quá khô
+// Buzzer chân (+) → D19, chân (-) → GND
+void updateBuzzer() {
+  bool alarmCondition = isTemperatureTooHigh() || isSoilTooDry();
+  digitalWrite(BUZZER_PIN, alarmCondition ? HIGH : LOW);
 }
 
 void updateLcd() {
@@ -312,13 +341,14 @@ void executeSystemCycle() {
     Serial.println("[CANH BAO] Khong doc duoc DHT22! (Giu nguyen gia tri cu de tiep tuc giam sat dat & LCD)");
   }
 
-  Serial.printf("[SENSOR] Nhiet do: %.1f C | Do am: %.1f %% | Dat: %d %% | Quat: %s | Bom: %s\n", 
+  Serial.printf("[SENSOR] Nhiet do: %.1f C | Do am: %.1f %% | Dat: %d %% | Quat: %s | Bom: %s\r\n", 
                 currentTemperature, currentHumidity, currentSoilMoisturePercent,
                 isFanActive ? "BAT" : "TAT", isPumpActive ? "BAT" : "TAT");
 
   controlFanBasedOnTemperature();
   controlPumpBasedOnSoilMoisture();
   updateWarningLeds();
+  updateBuzzer();    // Còi chíp báo động khi nhiệt độ cao hoặc đất khô
   updateLcd();
   sendSensorDataToCloud();
 }
@@ -333,7 +363,6 @@ void checkReconnects() {
 }
 
 void setup() {
-  WRITE_PERI_REG(RTC_CNTL_BROWN_OUT_REG, 0); // Vô hiệu hóa brownout detector để tránh reset do sụt áp nguồn USB
   Serial.begin(115200);
   delay(1000); // Chờ cổng Serial ổn định
   Serial.println("\n[ESP32] He thong nha kinh khoi dong...");

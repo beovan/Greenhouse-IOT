@@ -52,14 +52,73 @@
       "left": 512.6,
       "attrs": { "color": "green" }
     },
+    { "type": "wokwi-stepper-motor", "id": "stepper1", "top": -380.39, "left": 288.43, "attrs": { "size": "17" } },
+    { "type": "wokwi-a4988", "id": "drv1", "top": -139.2, "left": 158.4, "attrs": {} },
+
     {
-      "type": "wokwi-stepper-motor",
-      "id": "stepper1",
-      "top": -380.39,
-      "left": 288.43,
-      "attrs": { "size": "17" }
+      "type": "wokwi-resistor",
+      "id": "r_fan_led",
+      "top": -80,
+      "left": 660,
+      "attrs": { "value": "220" }
     },
-    { "type": "wokwi-a4988", "id": "drv1", "top": -139.2, "left": 158.4, "attrs": {} }
+    {
+      "type": "wokwi-led",
+      "id": "led_fan",
+      "top": -120,
+      "left": 730,
+      "attrs": { "color": "blue", "label": "FAN" }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r_pump_led",
+      "top": 40,
+      "left": 660,
+      "attrs": { "value": "220" }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led_pump",
+      "top": 0,
+      "left": 730,
+      "attrs": { "color": "orange", "label": "PUMP" }
+    },
+
+    {
+      "type": "wokwi-buzzer",
+      "id": "buz1",
+      "top": -160,
+      "left": 590,
+      "attrs": { "volume": "0.8" }
+    },
+    {
+      "type": "wokwi-slide-switch",
+      "id": "sw1",
+      "top": 60,
+      "left": 590,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-capacitor",
+      "id": "cap1",
+      "top": 148,
+      "left": -200,
+      "attrs": { "value": "470u", "voltage": "16" }
+    },
+    {
+      "type": "wokwi-diode",
+      "id": "d_fan",
+      "top": -60,
+      "left": 370,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-diode",
+      "id": "d_pump",
+      "top": 60,
+      "left": 370,
+      "attrs": {}
+    }
   ],
   "connections": [
     [ "esp:TX0", "$serialMonitor:RX", "", [] ],
@@ -69,22 +128,29 @@
     [ "esp:VIN", "bb1:bp.1", "red", [ "h-4.61", "v234.7" ] ],
     [ "esp:GND.2", "bb1:bn.1", "black", [ "v0" ] ],
     [ "bb1:tn.25", "bb1:bn.25", "black", [ "v0" ] ],
+
     [ "dht1:VCC", "bb1:tp.5", "red", [ "v0" ] ],
     [ "dht1:GND", "bb1:tn.5", "black", [ "v0" ] ],
     [ "dht1:SDA", "esp:D4", "green", [ "v71.5", "h290.7", "v-92.4" ] ],
+
     [ "pot1:VCC", "bb1:tp.22", "red", [ "v0" ] ],
     [ "pot1:GND", "bb1:tn.22", "black", [ "v0" ] ],
     [ "pot1:SIG", "esp:D34", "purple", [ "v-240", "h-288.6", "v155.5" ] ],
+
     [ "lcd1:VCC", "bb1:bp.10", "red", [ "h-20", "v-100" ] ],
     [ "lcd1:GND", "bb1:bn.10", "black", [ "h-10", "v-80" ] ],
     [ "lcd1:SDA", "esp:D21", "blue", [ "h-78.4", "v-560", "h76.8", "v-61.4", "h172.8", "v144" ] ],
     [ "lcd1:SCL", "esp:D22", "orange", [ "h-155.2", "v-602.1", "h336", "v86.4" ] ],
+
     [ "relay_fan:VCC", "bb1:bp.30", "red", [ "h-7.2", "v329.8", "h-180.4" ] ],
     [ "relay_fan:GND", "bb1:bn.30", "black", [ "h-16.8", "v347.3" ] ],
     [ "relay_fan:IN", "esp:D26", "cyan", [ "v-150", "h-458.4", "v156.8" ] ],
+    [ "relay_fan:COM", "bb1:bp.33", "red", [ "h-7.2", "v260", "h-165" ] ],
+
     [ "relay_pump:VCC", "bb1:bp.35", "red", [ "h-103.2", "v200.2", "h-26.8" ] ],
     [ "relay_pump:GND", "bb1:bn.35", "black", [ "h-93.6", "v276.6", "h-36.4" ] ],
     [ "relay_pump:IN", "esp:D27", "white", [ "h-170.4", "v-20.8", "h-316.8", "v-96" ] ],
+
     [ "esp:D14", "r_red:1", "red", [ "h-23.81", "v221.25" ] ],
     [ "r_red:2", "led_red:A", "red", [ "v5.55", "h138.8" ] ],
     [ "led_red:C", "bb1:bn.40", "black", [ "h-38", "v105.6", "h-142" ] ],
@@ -94,6 +160,7 @@
     [ "esp:D13", "r_green:1", "limegreen", [ "h-14.21", "v217.2", "h349.6" ] ],
     [ "r_green:2", "led_green:A", "limegreen", [ "v0" ] ],
     [ "led_green:C", "bb1:bn.44", "black", [ "v14.4", "h-13", "v-52.8", "h-119" ] ],
+
     [ "drv1:1B", "stepper1:B-", "blue", [ "h48.15", "v-37.12", "h163.21" ] ],
     [ "drv1:1A", "stepper1:B+", "blue", [ "h38.55", "v-37.12", "h163.2" ] ],
     [ "drv1:2A", "stepper1:A+", "green", [ "h28.95", "v-46.72", "h163.2" ] ],
@@ -104,7 +171,30 @@
     [ "drv1:GND.1", "bb1:bn.2", "black", [ "v154.88", "h-257.05" ] ],
     [ "drv1:STEP", "esp:D25", "purple", [ "h-9.6", "v-163.2", "h-182.4", "v182.4" ] ],
     [ "drv1:DIR", "esp:D33", "orange", [ "h-19.2", "v-105.6", "h-163.2", "v105.6" ] ],
-    [ "drv1:RESET", "drv1:SLEEP", "black", [ "h-28.8", "v10.8", "h28.8" ] ]
+    [ "drv1:RESET", "drv1:SLEEP", "black", [ "h-28.8", "v10.8", "h28.8" ] ],
+
+    [ "buz1:1", "bb1:bn.48", "black", [ "v200", "h-500" ] ],
+    [ "buz1:2", "esp:D19", "red", [ "v-30", "h-580", "v135" ] ],
+
+    [ "sw1:1", "bb1:bp.45", "red", [ "v180", "h-490" ] ],
+    [ "sw1:2", "relay_pump:COM", "orange", [ "h-20", "v0" ] ],
+
+    [ "cap1:1", "bb1:bp.3", "red", [ "v0" ] ],
+    [ "cap1:2", "bb1:bn.3", "black", [ "v0" ] ],
+
+    [ "d_fan:C", "relay_fan:NO", "gray", [ "h40", "v0" ] ],
+    [ "d_fan:A", "bb1:bn.28", "black", [ "v200", "h-280" ] ],
+
+    [ "d_pump:C", "relay_pump:NO", "gray", [ "h40", "v0" ] ],
+    [ "d_pump:A", "bb1:bn.32", "black", [ "v180", "h-270" ] ],
+
+    [ "relay_fan:NO", "r_fan_led:1", "blue", [ "h60", "v0" ] ],
+    [ "r_fan_led:2", "led_fan:A", "blue", [ "v0" ] ],
+    [ "led_fan:C", "bb1:bn.50", "black", [ "v260", "h-530" ] ],
+
+    [ "relay_pump:NO", "r_pump_led:1", "darkorange", [ "h60", "v0" ] ],
+    [ "r_pump_led:2", "led_pump:A", "darkorange", [ "v0" ] ],
+    [ "led_pump:C", "bb1:bn.52", "black", [ "v240", "h-520" ] ]
   ],
   "dependencies": {}
 }

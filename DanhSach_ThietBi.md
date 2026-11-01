@@ -23,9 +23,13 @@ Dữ liệu được gửi lên Blynk Cloud để theo dõi từ xa qua điện 
 | 9 | Điện trở 220Ω | 3 | Hạn dòng cho 3 đèn LED | Mỗi LED 1 điện trở |
 | 10 | Breadboard (830 lỗ) | 1 | Bo cắm mạch thử | Loại lớn, có 2 thanh nguồn |
 | 11 | Dây cắm Breadboard (Jumper) | ~25 sợi | Nối dây giữa các linh kiện | Bộ đực-đực + đực-cái |
-| 12 | Quạt mini 5V DC | 1 | Tản nhiệt nhà kính | Nối qua Relay kênh 1 |
-| 13 | Máy bơm mini 5V DC | 1 | Tưới nước | Nối qua Relay kênh 2 |
+| 12 | Quạt mini 5V DC | 1 | Tản nhiệt nhà kính | Nối qua Relay kênh 1 (NO1) |
+| 13 | Máy bơm mini 5V DC | 1 | Tưới nước | Nối qua Relay kênh 2 (NO2) |
 | 14 | Nguồn 5V (Adapter hoặc USB) | 1 | Cấp nguồn cho toàn bộ | Sạc điện thoại 5V/2A là đủ |
+| 15 | **Tụ hóa 470µF / 16V** | 1 | Lọc nguồn, chống sụt áp khi bơm/quạt chạy | (+) → VIN 5V, (−) → GND |
+| 16 | **Công tắc gạt SS12D00** | 1 | Khóa nguồn máy bơm lúc khởi động chống loạn LCD | Chân 1 → VIN 5V, Chân 2 → COM2 Relay |
+| 17 | **Diode 1N4007** | 2 | Dập xung ngược EMF bơm & quạt, chống nhiễu LCD | Vạch bạc → NO1/NO2 Relay; đầu đen → GND |
+| 18 | **Còi chíp / Buzzer 5V** | 1 | Báo động khi nhiệt độ cao hoặc đất khô | (+) → D19, (−) → GND |
 
 > **Lưu ý:** Động cơ bước (NEMA 17) và mạch A4988 chỉ dùng trên **mô phỏng Wokwi**.
 > Khi lắp thiết bị thật, chân D25 và D33 **bỏ trống**, không cần mua 2 linh kiện này.
@@ -85,10 +89,11 @@ Dữ liệu được gửi lên Blynk Cloud để theo dõi từ xa qua điện 
 | D14 | 14 | LED Đỏ (qua R 220Ω) | Digital Output |
 | D12 | 12 | LED Vàng (qua R 220Ω) | Digital Output |
 | D13 | 13 | LED Xanh (qua R 220Ω) | Digital Output |
+| D19 | 19 | Còi chíp Buzzer (+) | Digital Output |
 | D21 | 21 | LCD I2C SDA | I2C Data |
 | D22 | 22 | LCD I2C SCL | I2C Clock |
 | 3V3 | — | Nguồn 3.3V (DHT22, FC-28) | Power |
-| VIN | — | Nguồn 5V (LCD, Relay) | Power |
+| VIN | — | Nguồn 5V (LCD, Relay, Tụ 470µF, SS12D00) | Power |
 | GND | — | Mass chung | Ground |
 
 ---
@@ -157,6 +162,43 @@ ESP32 D12 ──── R 220Ω ──── LED Vàng (+)   ──── GND   (
 ESP32 D13 ──── R 220Ω ──── LED Xanh lá (+) ──── GND   (Bình thường)
 ```
 
+### 6. Còi chíp / Buzzer báo động
+```
+Buzzer         ESP32 / Breadboard
+ (+) dài ────  D19  (Tín hiệu điều khiển từ ESP32)
+ (−) ngắn ───  GND  (Vạch xanh Breadboard)
+```
+> Buzzer kêu khi nhiệt độ > 32°C **HOẶC** đất ẩm < 40% — đồng thời với LED đỏ/vàng.
+
+### 7. Tụ hóa 470µF (Lọc nguồn)
+```
+Tụ hóa 470µF   Breadboard
+ Chân (+) dài ─── Vạch đỏ VIN 5V
+ Chân (−) ngắn ── Vạch xanh GND
+```
+> ⚠️ Tụ **có cực** — nhìn vạch trắng/xám trên thân là cực âm (−). Cắm ngược → tụ nổ!
+
+### 8. Công tắc gạt SS12D00 (Khóa nguồn máy bơm)
+```
+SS12D00        Mô tả
+ Chân 1 (trái) ── Vạch đỏ VIN 5V (nguồn vào)
+ Chân 2 (giữa) ── COM2 của Relay (nguồn cấp cho bơm)
+ Chân 3 (phải) ── Để trống
+```
+> Gạt sang phía Chân 3 → **Bơm bị cắt điện** (an toàn khi khởi động).
+> Gạt sang phía Chân 1 → **Bơm hoạt động** bình thường theo điều khiển Relay.
+
+### 9. Diode 1N4007 (Dập xung nhiễu EMF)
+```
+Diode 1N4007   Relay / Breadboard
+ Đầu vạch bạc ─── NO1 Relay (cùng dây đỏ Quạt)
+ Đầu đen      ─── GND Breadboard
+
+ Đầu vạch bạc ─── NO2 Relay (cùng dây đỏ Bơm)
+ Đầu đen      ─── GND Breadboard
+```
+> Diode mắc song song ngược chiều với tải (quạt/bơm). Khi ngắt điện, xung điện ngược bị hấp thụ qua diode → LCD không bị nhiễu ký tự rác.
+
 ---
 
 ## 🛒 Gợi ý mua hàng (Tham khảo)
@@ -174,7 +216,11 @@ ESP32 D13 ──── R 220Ω ──── LED Xanh lá (+) ──── GND   
 | Dây jumper (bộ 40 sợi) | 15K - 25K | Shopee |
 | Quạt mini 5V | 15K - 30K | Shopee |
 | Bơm mini 5V | 20K - 40K | Shopee |
-| **TỔNG ƯỚC TÍNH** | **~250K - 420K** | |
+| **Tụ hóa 470µF / 16V** | 2K - 5K | Shopee, tiệm linh kiện |
+| **Công tắc gạt SS12D00** | 3K - 8K | Shopee, tiệm linh kiện |
+| **Diode 1N4007 (bộ 5-10 con)** | 3K - 8K | Shopee, tiệm linh kiện |
+| **Còi chíp Buzzer 5V** | 5K - 12K | Shopee |
+| **TỔNG ƯỚC TÍNH** | **~280K - 470K** | |
 
 ---
 
@@ -182,8 +228,11 @@ ESP32 D13 ──── R 220Ω ──── LED Xanh lá (+) ──── GND   
 
 - [ ] Kiểm tra ESP32 bằng cách cắm USB, mở Serial Monitor thấy log
 - [ ] FC-28 cắm vào **3V3** (KHÔNG PHẢI 5V!)
+- [ ] Tụ hóa 470µF cắm **đúng chiều** (+) vào VIN, (−) vào GND
+- [ ] Diode 1N4007 **vạch bạc về phía Relay NO**, đầu đen về GND
+- [ ] Công tắc SS12D00 gạt về phía **Chân 3** trước khi cấp nguồn
+- [ ] Còi Buzzer (+) → D19, (−) → GND
 - [ ] Đổi WiFi trong `secrets.h` thành tên WiFi thật
-- [ ] Đổi dòng `map()` trong `main.cpp` cho phù hợp FC-28 thật
 - [ ] Tạo tài khoản Blynk → điền Auth Token vào `secrets.h`
 - [ ] Build lại code (`pio run`) trước khi nạp vào ESP32 (`pio run -t upload`)
 
