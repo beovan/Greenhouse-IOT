@@ -3,8 +3,9 @@
 ## Tổng quan dự án
 
 Hệ thống nhà kính thông minh sử dụng ESP32 (30 chân) để giám sát nhiệt độ, độ ẩm không khí,
-độ ẩm đất và tự động điều khiển quạt tản nhiệt, máy bơm tưới nước.
-Dữ liệu được gửi lên Blynk Cloud để theo dõi từ xa qua điện thoại.
+độ ẩm đất và tự động điều khiển quạt tản nhiệt, máy bơm tưới nước, còi cảnh báo.
+Dữ liệu được đồng bộ hai chiều với Blynk Cloud để theo dõi thông số, bật/tắt Quạt – Bơm – Còi,
+chuyển chế độ Tự động/Thủ công và chỉnh ngưỡng cảnh báo từ xa qua điện thoại.
 
 ---
 
@@ -30,9 +31,6 @@ Dữ liệu được gửi lên Blynk Cloud để theo dõi từ xa qua điện 
 | 16 | **Công tắc gạt SS12D00** | 2 | SW1: Khóa nguồn máy bơm lúc khởi động · SW2: Tắt tiếng còi | SW1: Chân1→VIN, Chân2→COM2 Relay · SW2: Chân1→D19, Chân2→Buzzer(+) |
 | 17 | **Diode 1N4007** | 2 | Dập xung ngược EMF bơm & quạt, chống nhiễu LCD | Vạch bạc → NO1/NO2 Relay; đầu đen → GND |
 | 18 | **Còi chíp / Buzzer 5V** | 1 | Báo động khi nhiệt độ cao hoặc đất khô | (+) → D19, (−) → GND |
-
-> **Lưu ý:** Động cơ bước (NEMA 17) và mạch A4988 chỉ dùng trên **mô phỏng Wokwi**.
-> Khi lắp thiết bị thật, chân D25 và D33 **bỏ trống**, không cần mua 2 linh kiện này.
 
 ---
 

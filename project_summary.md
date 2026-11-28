@@ -1,12 +1,4 @@
-# 🌿 GIAP's GREENHOUSE — Tóm tắt thiết kế hệ thống
-
-## ✅ Kết quả Build
-
-```
-RAM:   [=         ]  14.1% (used 46176 bytes from 327680 bytes)
-Flash: [======    ]  59.8% (used 783797 bytes from 1310720 bytes)
-========================= [SUCCESS] =========================
-```
+# 🌿 NHÀ KÍNH THÔNG MINH (NHÓM 3) — Tóm tắt thiết kế hệ thống
 
 ---
 
@@ -14,89 +6,88 @@ Flash: [======    ]  59.8% (used 783797 bytes from 1310720 bytes)
 
 | Thiết bị | Chân ESP32 | Ghi chú |
 |:---|:---|:---|
-| DHT22 (SDA) | `GPIO 4` | Cảm biến nhiệt độ & độ ẩm không khí |
-| Biến trở (SIG) | `GPIO 34` | Giả lập cảm biến ẩm đất (ADC) |
+| DHT22 (DATA) | `GPIO 4` | Cảm biến nhiệt độ & độ ẩm không khí |
+| FC-28 / Biến trở (SIG) | `GPIO 34` | Cảm biến độ ẩm đất (ADC, dùng 3.3V) |
 | LCD 1602 (SDA) | `GPIO 21` | I2C Data |
 | LCD 1602 (SCL) | `GPIO 22` | I2C Clock |
-| Relay Quạt (IN) | `GPIO 26` | Active-Low |
-| Relay Bơm (IN) | `GPIO 27` | Active-Low |
+| Relay Quạt (IN1) | `GPIO 26` | Active-HIGH |
+| Relay Bơm (IN2) | `GPIO 27` | Active-HIGH (qua công tắc SW1) |
+| Còi chíp Buzzer (+) | `GPIO 19` | Kêu ngắt quãng 300ms/700ms (qua công tắc SW2) |
 | LED Đỏ 🔴 | `GPIO 14` | Cảnh báo: Nhiệt độ cao |
 | LED Vàng 🟡 | `GPIO 12` | Cảnh báo: Đất khô |
 | LED Xanh lá 🟢 | `GPIO 13` | Trạng thái: An toàn |
 
 ---
 
-## ⚙️ Logic điều khiển
+## ⚙️ Logic điều khiển (Auto & Remote Blynk)
 
 ```mermaid
 graph TD
-    A["Đọc cảm biến"] --> B{"Nhiệt độ > 32°C?"}
+    A["Đọc cảm biến (2.5s)"] --> M{"Chế độ AUTO (V6 = 1)?"}
+    M -->|Có| B{"Nhiệt độ > Ngưỡng V7?"}
     B -->|Có| C["🔴 Bật Quạt + LED Đỏ"]
-    B -->|Không| D{"Ẩm đất < 40%?"}
-    D -->|Có| E["🟡 Bật Bơm + LED Vàng"]
-    D -->|Không| F["🟢 Tắt cả 2 + LED Xanh"]
-    
-    C --> G["Kiểm tra Ẩm đất"]
-    G -->|"< 40%"| H["🟡 Bật thêm Bơm + LED Vàng"]
-    G -->|">= 40%"| I["Giữ nguyên"]
+    B -->|Không| D["Tắt Quạt + Tắt LED Đỏ"]
+    C --> E{"Ẩm đất < Ngưỡng V8?"}
+    D --> E
+    E -->|Có| F["🟡 Bật Bơm + LED Vàng"]
+    E -->|Không| G["Kiểm tra Hysteresis tắt Bơm"]
+    F --> H["🔔 Còi kêu nếu Nóng hoặc Khô"]
+    G --> H
+    M -->|Không - MANUAL V6 = 0| R["📱 Giữ trạng thái Quạt (V3) / Bơm (V4) / Còi (V5) từ Blynk"]
 ```
 
-> [!IMPORTANT]
-> LED Đỏ và LED Vàng có thể sáng **đồng thời** nếu cả nhiệt độ cao VÀ đất khô. LED Xanh **chỉ sáng** khi cả hai điều kiện đều an toàn.
+---
+
+## 📊 Blynk Virtual Pins (Datastreams)
+
+| Virtual Pin | Dữ liệu | Kiểu | Chức năng |
+|:---|:---|:---|:---|
+| `V0` | Nhiệt độ (°C) | `Double` | Đọc dữ liệu |
+| `V1` | Độ ẩm không khí (%) | `Double` | Đọc dữ liệu |
+| `V2` | Độ ẩm đất (%) | `Integer` | Đọc dữ liệu |
+| `V3` | Quạt (0/1) | `Integer` | Switch điều khiển & đồng bộ trạng thái |
+| `V4` | Máy bơm (0/1) | `Integer` | Switch điều khiển & đồng bộ trạng thái |
+| `V5` | Còi báo động (0/1) | `Integer` | Switch điều khiển & đồng bộ trạng thái |
+| `V6` | Chế độ Tự động (0/1) | `Integer` | Switch: `1` = AUTO, `0` = MANUAL |
+| `V7` | Ngưỡng nhiệt độ (°C) | `Double` | Slider chỉnh ngưỡng bật quạt (mặc định 32.0) |
+| `V8` | Ngưỡng độ ẩm đất (%) | `Integer` | Slider chỉnh ngưỡng bật bơm (mặc định 40) |
+| `V9` | Trạng thái hệ thống | `String` | Label hiển thị trạng thái |
 
 ---
 
-## 📊 Blynk Virtual Pins
-
-| Virtual Pin | Dữ liệu | Kiểu |
-|:---|:---|:---|
-| `V0` | Nhiệt độ (°C) | `float` |
-| `V1` | Độ ẩm không khí (%) | `float` |
-| `V2` | Độ ẩm đất (%) | `int` |
-| `V3` | Trạng thái Quạt (0/1) | `int` |
-| `V4` | Trạng thái Bơm (0/1) | `int` |
-
----
-
-## 🖥️ Hiển thị LCD
+## 🖥️ Hiển thị LCD 16x2
 
 **Khi khởi động:**
-```
-GIAP's GREENHOUSE
-Connecting...
+```text
+Greenhouse Smart
+Nhom 3 - Ready! 
 ```
 
 **Khi hoạt động:**
-```
-T:28.5°C  H:65%
-S:35% F:ON P:Y
+```text
+T:28.8C H: 69% A
+S: 55% F:OF P:OF
 ```
 
 | Ký hiệu | Ý nghĩa |
 |:---|:---|
-| `T` | Temperature (Nhiệt độ) |
-| `H` | Humidity (Độ ẩm KK) |
-| `S` | Soil moisture (Ẩm đất) |
-| `F` | Fan (ON/OFF) |
-| `P` | Pump (Y = Yes / N = No) |
+| `T` | Nhiệt độ (°C) |
+| `H` | Độ ẩm không khí (%) |
+| `S` | Độ ẩm đất (%) |
+| `F` | Quạt (`ON` / `OF`) |
+| `P` | Máy bơm (`ON` / `OF`) |
+| `!` | Còi đang bật (`!` cạnh chữ `A`/`M`) |
+| `A` / `M` | Chế độ `A` = Tự động (Auto) / `M` = Thủ công (Manual) |
 
 ---
 
-## 📁 Cấu trúc file đã tạo/cập nhật
+## 🔧 Cấu hình trước khi chạy
 
-| File | Mô tả |
-|:---|:---|
-| [`diagram.json`](file:///d:/CongNgheKiThuat(HCMUTE)-2025/2025-2026/semester-3/Van_vat_ket_noi/Buoi/Smart_Greenhouse/diagram.json) | Sơ đồ phần cứng Wokwi (13 linh kiện) |
-| [`main.cpp`](file:///d:/CongNgheKiThuat(HCMUTE)-2025/2025-2026/semester-3/Van_vat_ket_noi/Buoi/Smart_Greenhouse/src/main.cpp) | Firmware ESP32 — Clean Code, không comment |
-
----
-
-## 🔧 Cần cấu hình trước khi chạy
-
-Thay thế 3 giá trị Blynk trong [`main.cpp`](file:///d:/CongNgheKiThuat(HCMUTE)-2025/2025-2026/semester-3/Van_vat_ket_noi/Buoi/Smart_Greenhouse/src/main.cpp#L1-L3):
+Kiểm tra các giá trị trong [`include/secrets.h`](file:///d:/HCMUTE-UNIVERSITY-2025-present/2025-2026/semester-3/Van_vat_ket_noi/Buoi/Smart_Greenhouse/include/secrets.h):
 
 ```cpp
-#define BLYNK_TEMPLATE_ID "TMPLxxxxxx"         // ← Thay bằng Template ID thực
-#define BLYNK_TEMPLATE_NAME "GIAP's GREENHOUSE" 
-#define BLYNK_AUTH_TOKEN "Dien_Token_Cua_Ban_Vao_Day"  // ← Thay bằng Auth Token thực
+#define ENABLE_BLYNK true
+#define BLYNK_TEMPLATE_ID "TMPLxxxxxx"
+#define BLYNK_TEMPLATE_NAME "Greenhouse Nhom 3"
+#define BLYNK_AUTH_TOKEN "Dien_Token_Cua_Ban_Vao_Day"
 ```

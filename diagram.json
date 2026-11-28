@@ -52,8 +52,6 @@
       "left": 512.6,
       "attrs": { "color": "green" }
     },
-    { "type": "wokwi-stepper-motor", "id": "stepper1", "top": -380.39, "left": 288.43, "attrs": { "size": "17" } },
-    { "type": "wokwi-a4988", "id": "drv1", "top": -139.2, "left": 158.4, "attrs": {} },
 
     {
       "type": "wokwi-resistor",
@@ -167,18 +165,6 @@
     [ "esp:D13", "r_green:1", "limegreen", [ "h-14.21", "v217.2", "h349.6" ] ],
     [ "r_green:2", "led_green:A", "limegreen", [ "v0" ] ],
     [ "led_green:C", "bb1:bn.44", "black", [ "v14.4", "h-13", "v-52.8", "h-119" ] ],
-
-    [ "drv1:1B", "stepper1:B-", "blue", [ "h48.15", "v-37.12", "h163.21" ] ],
-    [ "drv1:1A", "stepper1:B+", "blue", [ "h38.55", "v-37.12", "h163.2" ] ],
-    [ "drv1:2A", "stepper1:A+", "green", [ "h28.95", "v-46.72", "h163.2" ] ],
-    [ "drv1:2B", "stepper1:A-", "green", [ "h19.35", "v-56.32", "h163.2" ] ],
-    [ "drv1:GND.2", "bb1:tn.2", "black", [ "v-37.12", "h-268.65", "v295.1" ] ],
-    [ "drv1:VDD", "bb1:tp.2", "red", [ "h9.75", "v154.88", "h-266.8" ] ],
-    [ "drv1:VMOT", "bb1:bp.2", "red", [ "v-17.92", "h-257.05" ] ],
-    [ "drv1:GND.1", "bb1:bn.2", "black", [ "v154.88", "h-257.05" ] ],
-    [ "drv1:STEP", "esp:D25", "purple", [ "h-9.6", "v-163.2", "h-182.4", "v182.4" ] ],
-    [ "drv1:DIR", "esp:D33", "orange", [ "h-19.2", "v-105.6", "h-163.2", "v105.6" ] ],
-    [ "drv1:RESET", "drv1:SLEEP", "black", [ "h-28.8", "v10.8", "h28.8" ] ],
 
     [ "buz1:1", "bb1:bn.48", "black", [ "v200", "h-500" ] ],
     [ "buz1:2", "sw2:2", "purple", [ "h-10", "v0" ] ],

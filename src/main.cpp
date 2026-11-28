@@ -8,7 +8,6 @@
 #include <WiFiClient.h>
 #include <DHT.h>
 #include <LiquidCrystal_I2C.h>
-#include <AccelStepper.h>
 
 #if ENABLE_BLYNK
 #include <BlynkSimpleEsp32.h>
@@ -28,42 +27,59 @@ const int PUMP_RELAY_PIN = 27;
 const int LED_RED_PIN = 14;
 const int LED_YELLOW_PIN = 12;
 const int LED_GREEN_PIN = 13;
-const int BUZZER_PIN = 19;   // Còi chíp báo động — chân dương (+) → D19
-const int STEP_PIN = 25;
-const int DIR_PIN = 33;
+const int BUZZER_PIN = 19;
 
-const float TEMPERATURE_THRESHOLD = 32.0;
-const int SOIL_MOISTURE_THRESHOLD = 40;
+const float DEFAULT_TEMPERATURE_THRESHOLD = 32.0f;
+const int DEFAULT_SOIL_MOISTURE_THRESHOLD = 40;
+const bool ENABLE_PUMP = true;
+const unsigned long PUMP_MIN_ON_TIME = 5000;
 
 #if ENABLE_BLYNK
 const int BLYNK_VPIN_TEMPERATURE = V0;
 const int BLYNK_VPIN_HUMIDITY = V1;
 const int BLYNK_VPIN_SOIL_MOISTURE = V2;
-const int BLYNK_VPIN_FAN_STATUS = V3;
-const int BLYNK_VPIN_PUMP_STATUS = V4;
+const int BLYNK_VPIN_FAN_CONTROL = V3;
+const int BLYNK_VPIN_PUMP_CONTROL = V4;
+const int BLYNK_VPIN_BUZZER_CONTROL = V5;
+const int BLYNK_VPIN_AUTO_MODE = V6;       // 1 = AUTO, 0 = MANUAL
+const int BLYNK_VPIN_TEMP_THRESHOLD = V7;
+const int BLYNK_VPIN_SOIL_THRESHOLD = V8;
+const int BLYNK_VPIN_SYSTEM_STATUS = V9;
 BlynkTimer systemTimer;
 #endif
 
 DHT dhtSensor(DHT_PIN, DHT22);
 LiquidCrystal_I2C lcdDisplay(0x27, 16, 2);
-AccelStepper roofStepper(AccelStepper::DRIVER, STEP_PIN, DIR_PIN);
 
 #if ENABLE_AZURE
 WiFiClient espClient;
 PubSubClient mqttClient(espClient);
 #endif
 
+float temperatureThreshold = DEFAULT_TEMPERATURE_THRESHOLD;
+int soilMoistureThreshold = DEFAULT_SOIL_MOISTURE_THRESHOLD;
+
 float currentTemperature = 0;
 float currentHumidity = 0;
 int currentSoilMoisturePercent = 0;
+bool hasReadSensorsOnce = false;
 
+bool isAutoMode = true;
 bool isFanActive = false;
 bool isPumpActive = false;
-bool isRoofOpen = false;
+bool isBuzzerActive = false;
 
-// Variables for timing if BlynkTimer is not used
+unsigned long pumpStartTime = 0;
+unsigned long lastBuzzerToggleTime = 0;
+bool buzzerPhysicalState = false;
+int lcdRefreshCounter = 0;
+
+unsigned long lastBlynkAlertTime = 0;
+const unsigned long BLYNK_ALERT_COOLDOWN = 300000;
+bool wasInAlertState = false;
+
 unsigned long lastCycleTime = 0;
-const unsigned long CYCLE_INTERVAL = 2500; // DHT22 can >= 2s giua 2 lan doc
+const unsigned long CYCLE_INTERVAL = 2500;
 unsigned long lastReconnectTime = 0;
 const unsigned long RECONNECT_INTERVAL = 30000;
 
@@ -96,12 +112,12 @@ void initializeOutputPins() {
   pinMode(LED_RED_PIN, OUTPUT);
   pinMode(LED_YELLOW_PIN, OUTPUT);
   pinMode(LED_GREEN_PIN, OUTPUT);
-  pinMode(BUZZER_PIN, OUTPUT);      // Còi chíp báo động
+  pinMode(BUZZER_PIN, OUTPUT);
 
   deactivateRelay(FAN_RELAY_PIN);
   deactivateRelay(PUMP_RELAY_PIN);
   turnOffAllWarningLeds();
-  digitalWrite(BUZZER_PIN, LOW);    // Tắt còi lúc khởi động
+  digitalWrite(BUZZER_PIN, LOW);
 }
 
 void showStartupScreen() {
@@ -110,7 +126,7 @@ void showStartupScreen() {
   Serial.println("=================================");
   Serial.println("[SYSTEM] Dang khoi tao man hinh LCD...");
   Wire.begin(21, 22);
-  Wire.setClock(50000); // 50kHz: xung I2C on dinh cao, chong nhieu tot
+  Wire.setClock(50000);
   lcdDisplay.init();
   lcdDisplay.backlight();
   lcdDisplay.clear();
@@ -145,7 +161,7 @@ void connectToWiFi() {
     Serial.println(WiFi.localIP());
     lcdDisplay.print("WiFi Connected! ");
   } else {
-    Serial.println("[WIFI] Ket noi WiFi THAT BAI! (Kiem tra lai SSID & Pass trong secrets.h)");
+    Serial.println("[WIFI] Ket noi WiFi THAT BAI!");
     lcdDisplay.print("WiFi Failed!    ");
   }
   delay(1000);
@@ -153,7 +169,7 @@ void connectToWiFi() {
 
 #if ENABLE_BLYNK
 void connectToBlynk() {
-  Blynk.config(BLYNK_AUTH_TOKEN); // luon config de lan reconnect sau con dung duoc
+  Blynk.config(BLYNK_AUTH_TOKEN);
   if (WiFi.status() != WL_CONNECTED) {
     Serial.print("[BLYNK] Bo qua vi chua co WiFi\r\n");
     return;
@@ -187,7 +203,6 @@ void readAllSensors() {
   float temp = dhtSensor.readTemperature();
   float hum = dhtSensor.readHumidity();
 
-  // Chi cap nhat khi doc duoc gia tri hop le, tranh bi NaN lam loi LCD/he thong
   if (!isnan(temp) && temp >= -10.0 && temp <= 80.0) {
     currentTemperature = temp;
   }
@@ -196,13 +211,13 @@ void readAllSensors() {
   }
 
   int rawAnalogValue = analogRead(SOIL_MOISTURE_PIN);
-  // Đảo ngược: 4095 (khô/không cắm) = 0%, ~1500 (nhúng nước) = 100%
+  // Dao nguoc cho FC-28: 4095 = 0%, ~1500 = 100%
   currentSoilMoisturePercent = map(rawAnalogValue, 4095, 1500, 0, 100);
   currentSoilMoisturePercent = constrain(currentSoilMoisturePercent, 0, 100);
+  hasReadSensorsOnce = true;
 }
 
 bool isSensorDataValid() {
-  // DHT22: Dải đo hợp lệ 0-80°C và 0-100% độ ẩm
   if (isnan(currentTemperature) || isnan(currentHumidity)) return false;
   if (currentTemperature < -10 || currentTemperature > 80) return false;
   if (currentHumidity < 0 || currentHumidity > 100) return false;
@@ -210,58 +225,88 @@ bool isSensorDataValid() {
 }
 
 bool isTemperatureTooHigh() {
-  return currentTemperature > TEMPERATURE_THRESHOLD;
+  return currentTemperature > temperatureThreshold;
 }
 
 bool isSoilTooDry() {
-  return currentSoilMoisturePercent < SOIL_MOISTURE_THRESHOLD;
+  return currentSoilMoisturePercent < soilMoistureThreshold;
 }
 
-void controlFanBasedOnTemperature() {
-  if (isTemperatureTooHigh()) {
+int getSoilPumpOffThreshold() {
+  return min(soilMoistureThreshold + 15, 95);
+}
+
+void setFanState(bool active) {
+  if (active) {
     activateRelay(FAN_RELAY_PIN);
     isFanActive = true;
-    
-    // Mở mái vòm (quay 200 bước ~ 1 vòng)
-    if (!isRoofOpen) {
-      roofStepper.moveTo(200);
-      isRoofOpen = true;
-    }
   } else {
     deactivateRelay(FAN_RELAY_PIN);
     isFanActive = false;
-    
-    // Đóng mái vòm (quay về vị trí 0)
-    if (isRoofOpen) {
-      roofStepper.moveTo(0);
-      isRoofOpen = false;
-    }
   }
 }
 
-// Dat true khi da mua du linh kien (nguon rieng, tu, diode, cong tac SS12D00) de bat lai bom
-const bool ENABLE_PUMP = true;
-
-const int SOIL_PUMP_OFF_THRESHOLD = 55;            // tat bom khi dat >= 55% (hysteresis)
-const unsigned long PUMP_MIN_ON_TIME = 5000;       // bom chay toi thieu 5s, tranh dong/ngat lien tuc
-unsigned long pumpStartTime = 0;
-
-void controlPumpBasedOnSoilMoisture() {
+void setPumpState(bool active) {
   if (!ENABLE_PUMP) {
     deactivateRelay(PUMP_RELAY_PIN);
     isPumpActive = false;
     return;
   }
-  if (!isPumpActive && isSoilTooDry()) {
+
+  if (active) {
+    if (!isPumpActive) {
+      pumpStartTime = millis();
+    }
     activateRelay(PUMP_RELAY_PIN);
     isPumpActive = true;
-    pumpStartTime = millis();
-  } else if (isPumpActive &&
-             currentSoilMoisturePercent >= SOIL_PUMP_OFF_THRESHOLD &&
-             millis() - pumpStartTime >= PUMP_MIN_ON_TIME) {
+  } else {
     deactivateRelay(PUMP_RELAY_PIN);
     isPumpActive = false;
   }
+}
+
+void setBuzzerState(bool active) {
+  if (active == isBuzzerActive) {
+    return;
+  }
+
+  isBuzzerActive = active;
+  if (active) {
+    buzzerPhysicalState = true;
+    lastBuzzerToggleTime = millis();
+    digitalWrite(BUZZER_PIN, HIGH);
+  } else {
+    buzzerPhysicalState = false;
+    digitalWrite(BUZZER_PIN, LOW);
+  }
+}
+
+void controlFanBasedOnTemperature() {
+  setFanState(isTemperatureTooHigh());
+}
+
+void controlPumpBasedOnSoilMoisture() {
+  if (!ENABLE_PUMP) {
+    setPumpState(false);
+    return;
+  }
+  if (!isPumpActive && isSoilTooDry()) {
+    setPumpState(true);
+  } else if (isPumpActive &&
+             currentSoilMoisturePercent >= getSoilPumpOffThreshold() &&
+             millis() - pumpStartTime >= PUMP_MIN_ON_TIME) {
+    setPumpState(false);
+  }
+}
+
+void controlBuzzerAuto() {
+  setBuzzerState(isTemperatureTooHigh() || isSoilTooDry());
+}
+
+void applyAutoControl() {
+  controlFanBasedOnTemperature();
+  controlPumpBasedOnSoilMoisture();
+  controlBuzzerAuto();
 }
 
 void updateWarningLeds() {
@@ -280,37 +325,26 @@ void updateWarningLeds() {
   }
 }
 
-// Còi chíp: kêu ngắt quãng (beep nhịp) khi có cảnh báo để không ngâm dòng gây sụt áp LCD
-unsigned long lastBuzzerToggleTime = 0;
-bool buzzerCurrentState = false;
-
+// Coi keu ngat quang 300ms/700ms de tranh sut ap LCD
 void updateBuzzer() {
-  bool alarmCondition = isTemperatureTooHigh() || isSoilTooDry();
-  
-  if (!alarmCondition) {
-    if (buzzerCurrentState) {
+  if (!isBuzzerActive) {
+    if (buzzerPhysicalState) {
       digitalWrite(BUZZER_PIN, LOW);
-      buzzerCurrentState = false;
+      buzzerPhysicalState = false;
     }
     return;
   }
 
-  // Kêu ngắt quãng: 300ms kêu, 700ms nghỉ để giảm tải nguồn và chống sụt áp
   unsigned long now = millis();
-  unsigned long interval = buzzerCurrentState ? 300 : 700;
+  unsigned long interval = buzzerPhysicalState ? 300 : 700;
   if (now - lastBuzzerToggleTime >= interval) {
     lastBuzzerToggleTime = now;
-    buzzerCurrentState = !buzzerCurrentState;
-    digitalWrite(BUZZER_PIN, buzzerCurrentState ? HIGH : LOW);
+    buzzerPhysicalState = !buzzerPhysicalState;
+    digitalWrite(BUZZER_PIN, buzzerPhysicalState ? HIGH : LOW);
   }
 }
 
-// Biến đếm để tự động "hồi sinh" LCD nếu bị xung nhiễu làm trượt thanh ghi
-int lcdRefreshCounter = 0;
-
 void recoverLcdIfNeeded() {
-  // Mỗi 10 chu kỳ (~25s), hoặc khi vừa có thao tác đóng/ngắt Bơm/Quạt,
-  // tái khởi động lại chế độ 4-bit của LCD để xóa sạch ký tự rác/giun dế
   Wire.beginTransmission(0x27);
   byte error = Wire.endTransmission();
 
@@ -322,18 +356,18 @@ void recoverLcdIfNeeded() {
 }
 
 void updateLcd() {
-  recoverLcdIfNeeded();
-
   char line1[17];
   char line2[17];
 
-  // Line 1: "T:28.8C  H: 69% " (Chinh xac 16 ky tu, khong tran man hinh)
-  snprintf(line1, sizeof(line1), "T:%4.1fC  H:%3d%% ", currentTemperature, (int)currentHumidity);
+  snprintf(line1, sizeof(line1), "T:%4.1fC H:%3d%%%c%c",
+           currentTemperature,
+           (int)currentHumidity,
+           isBuzzerActive ? '!' : ' ',
+           isAutoMode ? 'A' : 'M');
 
-  // Line 2: "S:  0% F:OF P:ON" (Chinh xac 16 ky tu: S = Soil, F = Fan, P = Pump)
-  snprintf(line2, sizeof(line2), "S:%3d%% F:%s P:%s", 
-           currentSoilMoisturePercent, 
-           isFanActive ? "ON" : "OF", 
+  snprintf(line2, sizeof(line2), "S:%3d%% F:%s P:%s",
+           currentSoilMoisturePercent,
+           isFanActive ? "ON" : "OF",
            isPumpActive ? "ON" : "OF");
 
   lcdDisplay.setCursor(0, 0);
@@ -342,14 +376,42 @@ void updateLcd() {
   lcdDisplay.print(line2);
 }
 
+String getSystemStatusText() {
+  if (!isAutoMode) {
+    return "THU CONG | Dieu khien tu xa";
+  }
+  if (isTemperatureTooHigh() && isSoilTooDry()) {
+    return "TU DONG | Nhiet cao & Dat kho";
+  }
+  if (isTemperatureTooHigh()) {
+    return "TU DONG | Nhiet do vuot nguong";
+  }
+  if (isSoilTooDry()) {
+    return "TU DONG | Dat kho - Dang tuoi";
+  }
+  return "TU DONG | Moi truong on dinh";
+}
+
 void sendSensorDataToCloud() {
 #if ENABLE_BLYNK
   if (Blynk.connected()) {
     Blynk.virtualWrite(BLYNK_VPIN_TEMPERATURE, currentTemperature);
     Blynk.virtualWrite(BLYNK_VPIN_HUMIDITY, currentHumidity);
     Blynk.virtualWrite(BLYNK_VPIN_SOIL_MOISTURE, currentSoilMoisturePercent);
-    Blynk.virtualWrite(BLYNK_VPIN_FAN_STATUS, isFanActive ? 1 : 0);
-    Blynk.virtualWrite(BLYNK_VPIN_PUMP_STATUS, isPumpActive ? 1 : 0);
+    Blynk.virtualWrite(BLYNK_VPIN_FAN_CONTROL, isFanActive ? 1 : 0);
+    Blynk.virtualWrite(BLYNK_VPIN_PUMP_CONTROL, isPumpActive ? 1 : 0);
+    Blynk.virtualWrite(BLYNK_VPIN_BUZZER_CONTROL, isBuzzerActive ? 1 : 0);
+    Blynk.virtualWrite(BLYNK_VPIN_AUTO_MODE, isAutoMode ? 1 : 0);
+    Blynk.virtualWrite(BLYNK_VPIN_SYSTEM_STATUS, getSystemStatusText());
+
+    bool inAlert = isAutoMode && (isTemperatureTooHigh() || isSoilTooDry());
+    unsigned long now = millis();
+    if (inAlert && (!wasInAlertState || now - lastBlynkAlertTime >= BLYNK_ALERT_COOLDOWN)) {
+      String alertMsg = "Nhiet: " + String(currentTemperature, 1) + "C | Dat: " + String(currentSoilMoisturePercent) + "%";
+      Blynk.logEvent("greenhouse_alert", alertMsg);
+      lastBlynkAlertTime = now;
+    }
+    wasInAlertState = inAlert;
   }
 #endif
 
@@ -360,10 +422,11 @@ void sendSensorDataToCloud() {
     payload += "\"humidity\":" + String(currentHumidity, 1) + ",";
     payload += "\"soilMoisture\":" + String(currentSoilMoisturePercent) + ",";
     payload += "\"fanStatus\":" + String(isFanActive ? 1 : 0) + ",";
-    payload += "\"pumpStatus\":" + String(isPumpActive ? 1 : 0);
+    payload += "\"pumpStatus\":" + String(isPumpActive ? 1 : 0) + ",";
+    payload += "\"buzzerStatus\":" + String(isBuzzerActive ? 1 : 0) + ",";
+    payload += "\"autoMode\":" + String(isAutoMode ? 1 : 0);
     payload += "}";
-    
-    // Azure IoT Hub MQTT format: devices/{device_id}/messages/events/
+
     String topic = "devices/" + String(MQTT_DEVICE_ID) + "/messages/events/";
     mqttClient.publish(topic.c_str(), payload.c_str());
   }
@@ -374,17 +437,23 @@ void executeSystemCycle() {
   readAllSensors();
 
   if (!isSensorDataValid()) {
-    Serial.println("[CANH BAO] Khong doc duoc DHT22! (Giu nguyen gia tri cu de tiep tuc giam sat dat & LCD)");
+    Serial.println("[CANH BAO] Khong doc duoc DHT22!");
   }
 
-  Serial.printf("[SENSOR] Nhiet do: %.1f C | Do am: %.1f %% | Dat: %d %% | Quat: %s | Bom: %s\r\n", 
-                currentTemperature, currentHumidity, currentSoilMoisturePercent,
-                isFanActive ? "BAT" : "TAT", isPumpActive ? "BAT" : "TAT");
+  if (isAutoMode) {
+    applyAutoControl();
+  }
 
-  controlFanBasedOnTemperature();
-  controlPumpBasedOnSoilMoisture();
+  Serial.printf("[%s] Nhiet: %.1f C | KK: %.1f %% | Dat: %d %% | Quat: %s | Bom: %s | Coi: %s\r\n",
+                isAutoMode ? "AUTO" : "MANUAL",
+                currentTemperature, currentHumidity, currentSoilMoisturePercent,
+                isFanActive ? "BAT" : "TAT",
+                isPumpActive ? "BAT" : "TAT",
+                isBuzzerActive ? "BAT" : "TAT");
+
   updateWarningLeds();
-  updateBuzzer();    // Còi chíp báo động khi nhiệt độ cao hoặc đất khô
+  updateBuzzer();
+  recoverLcdIfNeeded();
   updateLcd();
   sendSensorDataToCloud();
 }
@@ -398,22 +467,98 @@ void checkReconnects() {
 #endif
 }
 
+#if ENABLE_BLYNK
+void enterManualModeFromRemote() {
+  if (isAutoMode) {
+    isAutoMode = false;
+    Blynk.virtualWrite(BLYNK_VPIN_AUTO_MODE, 0);
+    Serial.println("[BLYNK] Chuyen sang che do THU CONG");
+  }
+}
+
+void handleRemoteActuatorCommand(const char* deviceName, bool turnOn, void (*applyFn)(bool)) {
+  enterManualModeFromRemote();
+  applyFn(turnOn);
+  Serial.printf("[BLYNK] %s tu xa: %s\r\n", deviceName, turnOn ? "BAT" : "TAT");
+  updateLcd();
+  Blynk.virtualWrite(BLYNK_VPIN_SYSTEM_STATUS, getSystemStatusText());
+}
+
+void refreshSystemAfterThresholdChange() {
+  if (isAutoMode && hasReadSensorsOnce) {
+    applyAutoControl();
+    updateWarningLeds();
+    updateLcd();
+    sendSensorDataToCloud();
+  }
+}
+
+BLYNK_CONNECTED() {
+  Serial.println("[BLYNK] Da ket noi Blynk Cloud!");
+  Blynk.syncVirtual(BLYNK_VPIN_TEMP_THRESHOLD, BLYNK_VPIN_SOIL_THRESHOLD);
+  Blynk.virtualWrite(BLYNK_VPIN_AUTO_MODE, isAutoMode ? 1 : 0);
+  sendSensorDataToCloud();
+}
+
+BLYNK_WRITE(V3) {
+  handleRemoteActuatorCommand("Quat", param.asInt() == 1, setFanState);
+}
+
+BLYNK_WRITE(V4) {
+  handleRemoteActuatorCommand("May bom", param.asInt() == 1, setPumpState);
+}
+
+BLYNK_WRITE(V5) {
+  handleRemoteActuatorCommand("Coi", param.asInt() == 1, setBuzzerState);
+}
+
+BLYNK_WRITE(V6) {
+  isAutoMode = (param.asInt() == 1);
+  Serial.printf("[BLYNK] Che do: %s\r\n", isAutoMode ? "AUTO" : "MANUAL");
+  if (isAutoMode && hasReadSensorsOnce) {
+    applyAutoControl();
+    updateWarningLeds();
+  }
+  updateLcd();
+  sendSensorDataToCloud();
+}
+
+BLYNK_WRITE(V7) {
+  float newThreshold = param.asFloat();
+  if (newThreshold >= 15.0f && newThreshold <= 60.0f) {
+    temperatureThreshold = newThreshold;
+    Serial.printf("[BLYNK] Nguong nhiet moi: %.1f C\r\n", temperatureThreshold);
+    refreshSystemAfterThresholdChange();
+  } else {
+    Blynk.virtualWrite(BLYNK_VPIN_TEMP_THRESHOLD, temperatureThreshold);
+  }
+}
+
+BLYNK_WRITE(V8) {
+  int newThreshold = param.asInt();
+  if (newThreshold >= 5 && newThreshold <= 95) {
+    soilMoistureThreshold = newThreshold;
+    Serial.printf("[BLYNK] Nguong am dat moi: %d %%\r\n", soilMoistureThreshold);
+    refreshSystemAfterThresholdChange();
+  } else {
+    Blynk.virtualWrite(BLYNK_VPIN_SOIL_THRESHOLD, soilMoistureThreshold);
+  }
+}
+#endif
+
 void setup() {
   Serial.begin(115200);
-  delay(1000); // Chờ cổng Serial ổn định
+  delay(1000);
   Serial.println("\n[ESP32] He thong nha kinh khoi dong...");
 
   initializeOutputPins();
-  
-  // Cấu hình động cơ bước
-  roofStepper.setMaxSpeed(500);
-  roofStepper.setAcceleration(200);
-  
+
   dhtSensor.begin();
   showStartupScreen();
   delay(2000);
 
   connectToWiFi();
+  readAllSensors();
 
 #if ENABLE_BLYNK
   connectToBlynk();
@@ -426,7 +571,7 @@ void setup() {
 #endif
 
   lcdDisplay.clear();
-  Serial.println("[ESP32] Da hoan tat setup! Bat dau chu ky giam sat (loop)...");
+  Serial.println("[ESP32] Setup hoan tat!");
 }
 
 void loop() {
@@ -436,7 +581,6 @@ void loop() {
   }
   systemTimer.run();
 #else
-  // Nếu không dùng BlynkTimer, dùng millis() tiêu chuẩn
   unsigned long currentMillis = millis();
   if (currentMillis - lastCycleTime >= CYCLE_INTERVAL) {
     lastCycleTime = currentMillis;
@@ -454,9 +598,5 @@ void loop() {
   }
 #endif
 
-  // Hàm này phải được gọi liên tục trong loop() để động cơ bước quay mượt mà
-  roofStepper.run();
-
-  // Cập nhật nhịp kêu còi báo động (ngắt quãng để không sụt áp)
   updateBuzzer();
 }
