@@ -29,8 +29,9 @@ const int LED_YELLOW_PIN = 12;
 const int LED_GREEN_PIN = 13;
 const int BUZZER_PIN = 19;
 
-const float DEFAULT_TEMPERATURE_THRESHOLD = 32.0f;
-const int DEFAULT_SOIL_MOISTURE_THRESHOLD = 40;
+const float TEMPERATURE_THRESHOLD = 32.0;
+const int SOIL_MOISTURE_THRESHOLD = 40;
+const int SOIL_PUMP_OFF_THRESHOLD = 55;
 const bool ENABLE_PUMP = true;
 const unsigned long PUMP_MIN_ON_TIME = 5000;
 
@@ -42,8 +43,6 @@ const int BLYNK_VPIN_FAN_CONTROL = V3;
 const int BLYNK_VPIN_PUMP_CONTROL = V4;
 const int BLYNK_VPIN_BUZZER_CONTROL = V5;
 const int BLYNK_VPIN_AUTO_MODE = V6;       // 1 = AUTO, 0 = MANUAL
-const int BLYNK_VPIN_TEMP_THRESHOLD = V7;
-const int BLYNK_VPIN_SOIL_THRESHOLD = V8;
 const int BLYNK_VPIN_SYSTEM_STATUS = V9;
 BlynkTimer systemTimer;
 #endif
@@ -56,13 +55,9 @@ WiFiClient espClient;
 PubSubClient mqttClient(espClient);
 #endif
 
-float temperatureThreshold = DEFAULT_TEMPERATURE_THRESHOLD;
-int soilMoistureThreshold = DEFAULT_SOIL_MOISTURE_THRESHOLD;
-
 float currentTemperature = 0;
 float currentHumidity = 0;
 int currentSoilMoisturePercent = 0;
-bool hasReadSensorsOnce = false;
 
 bool isAutoMode = true;
 bool isFanActive = false;
@@ -214,7 +209,6 @@ void readAllSensors() {
   // Dao nguoc cho FC-28: 4095 = 0%, ~1500 = 100%
   currentSoilMoisturePercent = map(rawAnalogValue, 4095, 1500, 0, 100);
   currentSoilMoisturePercent = constrain(currentSoilMoisturePercent, 0, 100);
-  hasReadSensorsOnce = true;
 }
 
 bool isSensorDataValid() {
@@ -225,15 +219,11 @@ bool isSensorDataValid() {
 }
 
 bool isTemperatureTooHigh() {
-  return currentTemperature > temperatureThreshold;
+  return currentTemperature > TEMPERATURE_THRESHOLD;
 }
 
 bool isSoilTooDry() {
-  return currentSoilMoisturePercent < soilMoistureThreshold;
-}
-
-int getSoilPumpOffThreshold() {
-  return min(soilMoistureThreshold + 15, 95);
+  return currentSoilMoisturePercent < SOIL_MOISTURE_THRESHOLD;
 }
 
 void setFanState(bool active) {
@@ -293,7 +283,7 @@ void controlPumpBasedOnSoilMoisture() {
   if (!isPumpActive && isSoilTooDry()) {
     setPumpState(true);
   } else if (isPumpActive &&
-             currentSoilMoisturePercent >= getSoilPumpOffThreshold() &&
+             currentSoilMoisturePercent >= SOIL_PUMP_OFF_THRESHOLD &&
              millis() - pumpStartTime >= PUMP_MIN_ON_TIME) {
     setPumpState(false);
   }
@@ -484,18 +474,8 @@ void handleRemoteActuatorCommand(const char* deviceName, bool turnOn, void (*app
   Blynk.virtualWrite(BLYNK_VPIN_SYSTEM_STATUS, getSystemStatusText());
 }
 
-void refreshSystemAfterThresholdChange() {
-  if (isAutoMode && hasReadSensorsOnce) {
-    applyAutoControl();
-    updateWarningLeds();
-    updateLcd();
-    sendSensorDataToCloud();
-  }
-}
-
 BLYNK_CONNECTED() {
   Serial.println("[BLYNK] Da ket noi Blynk Cloud!");
-  Blynk.syncVirtual(BLYNK_VPIN_TEMP_THRESHOLD, BLYNK_VPIN_SOIL_THRESHOLD);
   Blynk.virtualWrite(BLYNK_VPIN_AUTO_MODE, isAutoMode ? 1 : 0);
   sendSensorDataToCloud();
 }
@@ -515,34 +495,12 @@ BLYNK_WRITE(V5) {
 BLYNK_WRITE(V6) {
   isAutoMode = (param.asInt() == 1);
   Serial.printf("[BLYNK] Che do: %s\r\n", isAutoMode ? "AUTO" : "MANUAL");
-  if (isAutoMode && hasReadSensorsOnce) {
+  if (isAutoMode) {
     applyAutoControl();
     updateWarningLeds();
   }
   updateLcd();
   sendSensorDataToCloud();
-}
-
-BLYNK_WRITE(V7) {
-  float newThreshold = param.asFloat();
-  if (newThreshold >= 15.0f && newThreshold <= 60.0f) {
-    temperatureThreshold = newThreshold;
-    Serial.printf("[BLYNK] Nguong nhiet moi: %.1f C\r\n", temperatureThreshold);
-    refreshSystemAfterThresholdChange();
-  } else {
-    Blynk.virtualWrite(BLYNK_VPIN_TEMP_THRESHOLD, temperatureThreshold);
-  }
-}
-
-BLYNK_WRITE(V8) {
-  int newThreshold = param.asInt();
-  if (newThreshold >= 5 && newThreshold <= 95) {
-    soilMoistureThreshold = newThreshold;
-    Serial.printf("[BLYNK] Nguong am dat moi: %d %%\r\n", soilMoistureThreshold);
-    refreshSystemAfterThresholdChange();
-  } else {
-    Blynk.virtualWrite(BLYNK_VPIN_SOIL_THRESHOLD, soilMoistureThreshold);
-  }
 }
 #endif
 

@@ -4,8 +4,8 @@
 
 Hệ thống nhà kính thông minh sử dụng ESP32 (30 chân) để giám sát nhiệt độ, độ ẩm không khí,
 độ ẩm đất và tự động điều khiển quạt tản nhiệt, máy bơm tưới nước, còi cảnh báo.
-Dữ liệu được đồng bộ hai chiều với Blynk Cloud để theo dõi thông số, bật/tắt Quạt – Bơm – Còi,
-chuyển chế độ Tự động/Thủ công và chỉnh ngưỡng cảnh báo từ xa qua điện thoại.
+Dữ liệu được đồng bộ hai chiều với Blynk Cloud để theo dõi thông số, bật/tắt Quạt – Bơm – Còi
+và chuyển chế độ Tự động/Thủ công từ xa khi gặp sự cố hoặc không cần thiết qua điện thoại.
 
 ---
 

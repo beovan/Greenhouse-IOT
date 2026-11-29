@@ -24,13 +24,13 @@
 ```mermaid
 graph TD
     A["Đọc cảm biến (2.5s)"] --> M{"Chế độ AUTO (V6 = 1)?"}
-    M -->|Có| B{"Nhiệt độ > Ngưỡng V7?"}
+    M -->|Có| B{"Nhiệt độ > 32°C?"}
     B -->|Có| C["🔴 Bật Quạt + LED Đỏ"]
     B -->|Không| D["Tắt Quạt + Tắt LED Đỏ"]
-    C --> E{"Ẩm đất < Ngưỡng V8?"}
+    C --> E{"Ẩm đất < 40%?"}
     D --> E
     E -->|Có| F["🟡 Bật Bơm + LED Vàng"]
-    E -->|Không| G["Kiểm tra Hysteresis tắt Bơm"]
+    E -->|Không| G["Tắt Bơm khi >= 55% (chạy >= 5s)"]
     F --> H["🔔 Còi kêu nếu Nóng hoặc Khô"]
     G --> H
     M -->|Không - MANUAL V6 = 0| R["📱 Giữ trạng thái Quạt (V3) / Bơm (V4) / Còi (V5) từ Blynk"]
@@ -45,12 +45,10 @@ graph TD
 | `V0` | Nhiệt độ (°C) | `Double` | Đọc dữ liệu |
 | `V1` | Độ ẩm không khí (%) | `Double` | Đọc dữ liệu |
 | `V2` | Độ ẩm đất (%) | `Integer` | Đọc dữ liệu |
-| `V3` | Quạt (0/1) | `Integer` | Switch điều khiển & đồng bộ trạng thái |
-| `V4` | Máy bơm (0/1) | `Integer` | Switch điều khiển & đồng bộ trạng thái |
-| `V5` | Còi báo động (0/1) | `Integer` | Switch điều khiển & đồng bộ trạng thái |
+| `V3` | Quạt (0/1) | `Integer` | Switch bật/tắt & xem trạng thái |
+| `V4` | Máy bơm (0/1) | `Integer` | Switch bật/tắt & xem trạng thái |
+| `V5` | Còi báo động (0/1) | `Integer` | Switch bật/tắt & xem trạng thái |
 | `V6` | Chế độ Tự động (0/1) | `Integer` | Switch: `1` = AUTO, `0` = MANUAL |
-| `V7` | Ngưỡng nhiệt độ (°C) | `Double` | Slider chỉnh ngưỡng bật quạt (mặc định 32.0) |
-| `V8` | Ngưỡng độ ẩm đất (%) | `Integer` | Slider chỉnh ngưỡng bật bơm (mặc định 40) |
 | `V9` | Trạng thái hệ thống | `String` | Label hiển thị trạng thái |
 
 ---

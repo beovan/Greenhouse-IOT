@@ -30,17 +30,17 @@ Dự án "Smart Greenhouse" (Nhà kính thông minh) được xây dựng dựa 
 Hệ thống hoạt động theo chu kỳ (mỗi 2.5 giây quét dữ liệu 1 lần) thông qua hàm `executeSystemCycle()` và chia làm 2 chế độ vận hành:
 
 ### 3.1. Chế độ Tự động (`AUTO` — Mặc định)
-- **Điều khiển Quạt (Nhiệt độ):** Ngưỡng mặc định **32.0 °C** (có thể đổi từ xa qua `V7`).
-  - Nhiệt độ > ngưỡng: Bật Relay Quạt + Bật LED Đỏ + Kích hoạt Còi.
-  - Nhiệt độ ≤ ngưỡng: Ngắt Relay Quạt + Tắt LED Đỏ.
-- **Điều khiển Bơm (Độ ẩm đất):** Ngưỡng bật mặc định **40%** (có thể đổi từ xa qua `V8`).
-  - Độ ẩm đất < ngưỡng bật: Bật Relay Bơm + Bật LED Vàng + Kích hoạt Còi.
-  - Dùng cơ chế trễ chống nhấp nháy (**Hysteresis**): chỉ tắt bơm khi độ ẩm đạt `ngưỡng bật + 15%` (tối đa 95%) và đã chạy tối thiểu 5 giây.
+- **Điều khiển Quạt (Nhiệt độ):** Ngưỡng quy định **32.0 °C**.
+  - Nhiệt độ > 32°C: Bật Relay Quạt + Bật LED Đỏ + Kích hoạt Còi.
+  - Nhiệt độ ≤ 32°C: Ngắt Relay Quạt + Tắt LED Đỏ.
+- **Điều khiển Bơm (Độ ẩm đất):** Ngưỡng bật **40%**.
+  - Độ ẩm đất < 40%: Bật Relay Bơm + Bật LED Vàng + Kích hoạt Còi.
+  - Dùng cơ chế trễ chống nhấp nháy (**Hysteresis**): chỉ tắt bơm khi độ ẩm đạt ≥ 55% và đã chạy tối thiểu 5 giây.
 - **Trạng thái An toàn:** Khi cả Nhiệt độ và Độ ẩm đất đạt chuẩn, LED Đỏ/Vàng và Còi tắt, chỉ có LED Xanh lá sáng.
 
-### 3.2. Chế độ Thủ công từ xa (`MANUAL` — Điều khiển qua Blynk)
-- Khi người dùng tắt nút **Tự động (`V6 = 0`)** hoặc gạt trực tiếp một trong các công tắc **Quạt (`V3`)**, **Bơm (`V4`)**, **Còi (`V5`)** trên App/Web Blynk, hệ thống tự động chuyển sang chế độ `MANUAL`.
-- Trong chế độ này, người dùng toàn quyền bật/tắt Quạt, Bơm, Còi từ xa mà không bị logic cảm biến ghi đè. Đèn LED cảnh báo môi trường vẫn hiển thị song song theo giá trị cảm biến thực tế.
+### 3.2. Chế độ Thủ công từ xa (`MANUAL` — Xử lý sự cố / Ngắt khi không cần thiết)
+- Khi người dùng tắt nút **Tự động (`V6 = 0`)** hoặc bấm trực tiếp nút **Quạt (`V3`)**, **Bơm (`V4`)**, **Còi (`V5`)** trên App/Web Blynk, hệ thống tự động chuyển sang chế độ `MANUAL`.
+- Trong chế độ này, người dùng toàn quyền bật/tắt Quạt, Bơm, Còi từ xa (ví dụ tắt Bơm khẩn cấp khi cạn nước/tuột cảm biến, hoặc tắt Còi đỡ ồn) mà không bị logic tự động bật lại. Đèn LED cảnh báo môi trường vẫn hiển thị song song theo giá trị cảm biến thực tế.
 - Gạt lại `V6 = 1` để trả hệ thống về vận hành tự động theo cảm biến.
 
 > **Lưu ý an toàn phần cứng:** Công tắc gạt cơ khí **SS12D00** (`SW1` cho Bơm, `SW2` cho Còi) được mắc nối tiếp vật lý (Hardware Interlock). Khi công tắc cơ khí gạt tắt, thiết bị chấp hành sẽ ngắt hoàn toàn bất kể lệnh tự động hay từ xa.
