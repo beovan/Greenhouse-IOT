@@ -4,7 +4,7 @@ Dự án sử dụng ESP32 để theo dõi nhiệt độ, độ ẩm không khí
 
 ## Chức năng
 
-- Đọc DHT22 và cảm biến độ ẩm đất (FC-28); trong mô phỏng, biến trở đại diện cho tín hiệu analog của cảm biến đất.
+- Đọc DHT22 và cảm biến độ ẩm đất. Mô phỏng có chip đất tự tạo `soil_sensor` với thanh chỉnh 0–100%; biến trở cũ vẫn được giữ trong sơ đồ làm nguồn thay thế.
 - Hiển thị cảm biến, chế độ hoạt động và trạng thái quạt/bơm trên LCD 1602 I2C.
 - Chế độ **AUTO**: quạt bật khi nhiệt độ trên 32 °C; bơm bật khi độ ẩm đất dưới 40%, tắt khi đạt ít nhất 55% sau thời gian chạy tối thiểu 5 giây; còi cảnh báo khi nhiệt độ cao hoặc đất khô.
 - Chế độ **MANUAL**: điều khiển quạt, bơm, còi từ Blynk. Gửi lệnh thiết bị từ xa sẽ tự chuyển hệ thống sang thủ công.
@@ -62,7 +62,11 @@ Log được cung cấp trước đó cho thấy LCD khởi tạo thành công, 
 
 - Sơ đồ mạch: [`diagram.json`](diagram.json)
 - Cấu hình mô phỏng: [`wokwi.toml`](wokwi.toml)
+- Mô tả chip: [`chips/soil_sensor.chip.json`](chips/soil_sensor.chip.json)
+- Mã nguồn chip: [`chips/soil_sensor.chip.c`](chips/soil_sensor.chip.c)
 - Firmware: [`src/main.cpp`](src/main.cpp)
+
+Trong firmware, `USE_CUSTOM_SOIL_SENSOR` đang bật theo mặc định: chip `soil_sensor` nối GPIO 35 và thanh điều khiển của chip đặt trực tiếp độ ẩm đất. Biến trở cũ vẫn nối GPIO 34 và có thể dùng thay chip bằng cách đặt `USE_CUSTOM_SOIL_SENSOR` thành `false` trong `src/main.cpp`. Hai nguồn có cách ánh xạ analog riêng để kết quả phần trăm phù hợp với từng loại nguồn.
 
 Ảnh chụp simulator chưa được thêm vào README: môi trường làm việc hiện tại không có Wokwi CLI/trình chạy mô phỏng cục bộ, và log gần nhất cho biết mô phỏng chưa kết nối Wi-Fi. Có thể chèn ảnh sau khi chạy mô phỏng thành công, ví dụ lưu ảnh tại `docs/images/wokwi-simulator.png`, rồi thêm dòng sau:
 

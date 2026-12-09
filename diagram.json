@@ -7,6 +7,7 @@
     { "type": "wokwi-breadboard", "id": "bb1", "top": 100, "left": -140, "attrs": {} },
     { "type": "wokwi-dht22", "id": "dht1", "top": -100, "left": -200, "attrs": {} },
     { "type": "wokwi-potentiometer", "id": "pot1", "top": -80, "left": 240, "attrs": {} },
+    { "type": "chip-soil_sensor", "id": "soil_chip", "top": 35, "left": 240, "attrs": { "moisture": 50 } },
     { "type": "wokwi-lcd1602", "id": "lcd1", "top": 340, "left": -60, "attrs": { "pins": "i2c" } },
     { "type": "wokwi-relay-module", "id": "relay_fan", "top": -80, "left": 420, "attrs": {} },
     { "type": "wokwi-relay-module", "id": "relay_pump", "top": 40, "left": 420, "attrs": {} },
@@ -141,6 +142,10 @@
     [ "pot1:VCC", "bb1:tp.22", "red", [ "v0" ] ],
     [ "pot1:GND", "bb1:tn.22", "black", [ "v0" ] ],
     [ "pot1:SIG", "esp:D34", "purple", [ "v-240", "h-288.6", "v155.5" ] ],
+
+    [ "soil_chip:VCC", "bb1:tp.26", "red", [ "v0" ] ],
+    [ "soil_chip:GND", "bb1:tn.26", "black", [ "v0" ] ],
+    [ "soil_chip:SIG", "esp:D35", "violet", [ "h-20", "v-100", "h-260", "v180" ] ],
 
     [ "lcd1:VCC", "bb1:bp.10", "red", [ "h-20", "v-100" ] ],
     [ "lcd1:GND", "bb1:bn.10", "black", [ "h-10", "v-80" ] ],

@@ -21,7 +21,14 @@ const char WIFI_SSID_CONFIG[] = WIFI_SSID;
 const char WIFI_PASS_CONFIG[] = WIFI_PASS;
 
 const int DHT_PIN = 4;
-const int SOIL_MOISTURE_PIN = 34;
+// Wokwi custom chip is the default soil sensor. Set this to false to use
+// the original potentiometer on GPIO 34 instead (kept in diagram.json).
+const bool USE_CUSTOM_SOIL_SENSOR = true;
+const int CUSTOM_SOIL_MOISTURE_PIN = 35;
+const int POT_SOIL_MOISTURE_PIN = 34;
+const int SOIL_MOISTURE_PIN = USE_CUSTOM_SOIL_SENSOR
+                                  ? CUSTOM_SOIL_MOISTURE_PIN
+                                  : POT_SOIL_MOISTURE_PIN;
 const int FAN_RELAY_PIN = 26;
 const int PUMP_RELAY_PIN = 27;
 const int LED_RED_PIN = 14;
@@ -206,8 +213,13 @@ void readAllSensors() {
   }
 
   int rawAnalogValue = analogRead(SOIL_MOISTURE_PIN);
-  // Dao nguoc cho FC-28: 4095 = 0%, ~1500 = 100%
-  currentSoilMoisturePercent = map(rawAnalogValue, 4095, 1500, 0, 100);
+  if (USE_CUSTOM_SOIL_SENSOR) {
+    // Wokwi chip: its 0-3.3V output reads approximately 0-2702 on this ADC setup.
+    currentSoilMoisturePercent = map(rawAnalogValue, 0, 2702, 0, 100);
+  } else {
+    // Original FC-28/potentiometer setup: higher ADC means drier soil.
+    currentSoilMoisturePercent = map(rawAnalogValue, 4095, 1500, 0, 100);
+  }
   currentSoilMoisturePercent = constrain(currentSoilMoisturePercent, 0, 100);
 }
 
@@ -510,6 +522,10 @@ void setup() {
   Serial.println("\n[ESP32] He thong nha kinh khoi dong...");
 
   initializeOutputPins();
+
+  analogReadResolution(12);
+  analogSetPinAttenuation(SOIL_MOISTURE_PIN, ADC_11db);
+  pinMode(SOIL_MOISTURE_PIN, INPUT);
 
   dhtSensor.begin();
   showStartupScreen();

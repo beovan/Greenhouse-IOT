@@ -2,3 +2,7 @@
 version = 1
 firmware = '.pio/build/esp32dev/firmware.bin'
 elf = '.pio/build/esp32dev/firmware.elf'
+
+[[chip]]
+name = 'soil_sensor'
+binary = 'chips/soil_sensor.chip.wasm'
