@@ -122,11 +122,74 @@ Log được cung cấp trước đó cho thấy LCD khởi tạo thành công, 
 
 Trong firmware, `USE_CUSTOM_SOIL_SENSOR` đang bật theo mặc định: chip `soil_sensor` nối GPIO 35 và thanh điều khiển của chip đặt trực tiếp độ ẩm đất. Biến trở cũ vẫn nối GPIO 34 và có thể dùng thay chip bằng cách đặt `USE_CUSTOM_SOIL_SENSOR` thành `false` trong `src/main.cpp`. Hai nguồn có cách ánh xạ analog riêng để kết quả phần trăm phù hợp với từng loại nguồn.
 
-Ảnh chụp simulator chưa được thêm vào README: môi trường làm việc hiện tại không có Wokwi CLI/trình chạy mô phỏng cục bộ, và log gần nhất cho biết mô phỏng chưa kết nối Wi-Fi. Có thể chèn ảnh sau khi chạy mô phỏng thành công, ví dụ lưu ảnh tại `docs/images/wokwi-simulator.png`, rồi thêm dòng sau:
+## Slide báo cáo
 
-```markdown
-![Mô phỏng nhà kính thông minh trên Wokwi](docs/images/wokwi-simulator.png)
-```
+Bộ slide báo cáo có 10 trang, từ tổng quan, phần cứng và ngưỡng điều khiển đến các kịch bản demo. Các ảnh xem trước được render từ file PowerPoint hiện tại; trang cuối gom ảnh Wokwi, dashboard và Telegram. Ảnh dashboard minh họa giao diện lịch sử/cảnh báo/cài đặt, không xác nhận trạng thái kết nối Blynk trực tiếp.
+
+- [Mở file PowerPoint](output/BaoCao_Nha_Kinh_Thong_Minh_Nhom3_hoan_thien.pptx)
+- [Xem ảnh trang 10: minh chứng mô phỏng và giao diện](docs/images/slides/slide-10.png)
+
+![Tổng quan 10 trang trình bày](docs/images/slides/overview.png)
+
+<details>
+<summary>Trang 01 · Trang bìa và thành viên</summary>
+
+![Trang 01 · Trang bìa](docs/images/slides/slide-01.png)
+</details>
+
+<details>
+<summary>Trang 02 · Tổng quan luồng dữ liệu</summary>
+
+![Trang 02 · Tổng quan hệ thống](docs/images/slides/slide-02.png)
+</details>
+
+<details>
+<summary>Trang 03 · Thiết bị và chân kết nối</summary>
+
+![Trang 03 · Thiết bị](docs/images/slides/slide-03.png)
+</details>
+
+<details>
+<summary>Trang 04 · Nguyên lý AUTO và ngưỡng</summary>
+
+![Trang 04 · Nguyên lý điều khiển](docs/images/slides/slide-04.png)
+</details>
+
+<details>
+<summary>Trang 05 · Datastream và điều khiển Blynk</summary>
+
+![Trang 05 · Blynk](docs/images/slides/slide-05.png)
+</details>
+
+<details>
+<summary>Trang 06 · Cài đặt hệ thống</summary>
+
+![Trang 06 · Cài đặt](docs/images/slides/slide-06.png)
+</details>
+
+<details>
+<summary>Trang 07 · Demo nhiệt độ cao</summary>
+
+![Trang 07 · Demo nhiệt độ cao](docs/images/slides/slide-07.png)
+</details>
+
+<details>
+<summary>Trang 08 · Demo độ ẩm đất thấp</summary>
+
+![Trang 08 · Demo đất khô](docs/images/slides/slide-08.png)
+</details>
+
+<details>
+<summary>Trang 09 · Demo điều khiển từ xa qua Blynk và Telegram</summary>
+
+![Trang 09 · Điều khiển từ xa](docs/images/slides/slide-09.png)
+</details>
+
+<details>
+<summary>Trang 10 · Ảnh Wokwi, dashboard và Telegram</summary>
+
+![Trang 10 · Minh chứng mô phỏng và giao diện](docs/images/slides/slide-10.png)
+</details>
 
 ## Tài liệu dự án
 

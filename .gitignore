@@ -8,3 +8,4 @@ dashboard/.env
 dashboard/.venv/
 dashboard/data/
 *.db
+~$*
