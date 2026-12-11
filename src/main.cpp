@@ -105,8 +105,14 @@ const unsigned long RECONNECT_INTERVAL = 30000;
 #if ENABLE_TELEGRAM
 WiFiClientSecure telegramClient;
 UniversalTelegramBot telegramBot(TELEGRAM_BOT_TOKEN, telegramClient);
+bool telegramReady = false;
 unsigned long lastTelegramPollTime = 0;
-const unsigned long TELEGRAM_POLL_INTERVAL = 2000;
+// Poll less often to avoid repeated HTTPS/TLS handshakes when Telegram is unreachable.
+const unsigned long TELEGRAM_POLL_INTERVAL = 15000;
+unsigned long lastTelegramFailureLogTime = 0;
+const unsigned long TELEGRAM_FAILURE_LOG_INTERVAL = 30000;
+unsigned long lastTelegramInitAttemptTime = 0;
+const unsigned long TELEGRAM_INIT_RETRY_INTERVAL = 60000;
 unsigned long lastTelegramAlertTime = 0;
 const unsigned long TELEGRAM_ALERT_COOLDOWN = 300000;
 bool wasInTelegramAlertState = false;
@@ -431,7 +437,12 @@ bool isTelegramConfigured() {
 bool sendTelegramMessage(const String& message) {
   if (!isTelegramConfigured() || WiFi.status() != WL_CONNECTED) return false;
   bool sent = telegramBot.sendMessage(TELEGRAM_CHAT_ID, message, "");
-  Serial.printf("[TELEGRAM] Gui tin nhan %s\r\n", sent ? "thanh cong" : "that bai");
+  if (sent) {
+    Serial.println("[TELEGRAM] Gui tin nhan thanh cong");
+  } else if (millis() - lastTelegramFailureLogTime >= TELEGRAM_FAILURE_LOG_INTERVAL) {
+    Serial.println("[TELEGRAM] Gui that bai; se thu lai sau");
+    lastTelegramFailureLogTime = millis();
+  }
   return sent;
 }
 
@@ -546,7 +557,7 @@ void handleTelegramCommand(const telegramMessage& message) {
 }
 
 void pollTelegramCommands() {
-  if (!isTelegramConfigured() || WiFi.status() != WL_CONNECTED) return;
+  if (!telegramReady || !isTelegramConfigured() || WiFi.status() != WL_CONNECTED) return;
   unsigned long now = millis();
   if (now - lastTelegramPollTime < TELEGRAM_POLL_INTERVAL) return;
   lastTelegramPollTime = now;
@@ -559,7 +570,7 @@ void pollTelegramCommands() {
 }
 
 void processTelegramAlerts() {
-  if (!isTelegramConfigured() || WiFi.status() != WL_CONNECTED) return;
+  if (!telegramReady || !isTelegramConfigured() || WiFi.status() != WL_CONNECTED) return;
   bool inAlert = isTemperatureTooHigh() || isSoilTooDry();
   unsigned long now = millis();
   if (inAlert && (!wasInTelegramAlertState || now - lastTelegramAlertTime >= TELEGRAM_ALERT_COOLDOWN)) {
@@ -572,6 +583,8 @@ void processTelegramAlerts() {
 }
 
 void initializeTelegram() {
+  lastTelegramInitAttemptTime = millis();
+  telegramReady = false;
   if (!isTelegramConfigured()) {
     Serial.println("[TELEGRAM] Bo qua: chua cau hinh bot token/chat ID trong secrets.h.");
     return;
@@ -581,7 +594,9 @@ void initializeTelegram() {
     return;
   }
   Serial.println("[TELEGRAM] Dang khoi tao HTTPS toi api.telegram.org:443...");
-  configTime(0, 0, "pool.ntp.org", "time.nist.gov");
+  // Wokwi supports UDP/NTP, but a server can occasionally be slow to answer.
+  // Multiple servers let SNTP fall back without weakening TLS verification.
+  configTime(0, 0, "pool.ntp.org", "time.google.com", "time.nist.gov");
   time_t currentTime = time(nullptr);
   unsigned long timeSyncStarted = millis();
   while (currentTime < 1700000000 && millis() - timeSyncStarted < 10000) {
@@ -602,6 +617,7 @@ void initializeTelegram() {
     Serial.println("[TELEGRAM] LOI xac thuc bot. Kiem tra token trong secrets.h va ket noi Internet.");
     return;
   }
+  telegramReady = true;
   Serial.printf("[TELEGRAM] Ket noi thanh cong voi bot @%s.\r\n", telegramBot.userName.c_str());
 
   // Discard queued old updates so an old actuator command is never replayed after reboot.
@@ -825,6 +841,11 @@ void loop() {
 #endif
 
 #if ENABLE_TELEGRAM
+  if (!telegramReady && isTelegramConfigured() && WiFi.status() == WL_CONNECTED &&
+      millis() - lastTelegramInitAttemptTime >= TELEGRAM_INIT_RETRY_INTERVAL) {
+    Serial.println("[TELEGRAM] Thu khoi tao lai sau loi ket noi truoc do...");
+    initializeTelegram();
+  }
   pollTelegramCommands();
 #endif
 

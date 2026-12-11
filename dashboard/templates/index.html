@@ -2,6 +2,7 @@
 <html lang="vi">
 <head>
   <meta charset="utf-8">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Smart Greenhouse · Nhóm 3</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -25,6 +26,9 @@
     .metric { min-height:145px;position:relative;overflow:hidden } .metric:after {content:'';position:absolute;right:-29px;top:-36px;width:100px;height:100px;border-radius:50%;background:var(--tint);opacity:.32}
     .label { color:var(--muted);font-size:13px;font-weight:600 }.value { margin-top:17px;font:800 34px Manrope,sans-serif;letter-spacing:-1px }.unit {font:600 15px 'DM Sans',sans-serif;color:#829087;letter-spacing:0}.foot { margin-top:10px;font-size:12px;color:var(--muted) }
     .status-grid { margin-top:14px;display:grid;grid-template-columns:1.1fr 1fr 1fr 1fr 1fr;gap:14px }
+    .summary-grid { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px }.summary-metric{min-height:118px}.summary-value{font:800 25px Manrope,sans-serif;margin-top:12px}.summary-sub{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.45}.summary-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.summary-toolbar input{padding:8px 10px;border:1px solid var(--line);border-radius:8px;color:var(--ink);font:13px 'DM Sans',sans-serif}.summary-wide{grid-column:span 3}
+    .header-actions{display:flex;align-items:center;gap:10px}.header-user{font-size:12px;color:#d1e9d9}.header-actions form{margin:0}.header-actions button{background:#ffffff18;border:1px solid #ffffff55;padding:8px 11px}.toolbar-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.toolbar-right select{padding:8px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}.setting-line{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:13px 0;border-bottom:1px solid var(--line)}.setting-line:last-of-type{border-bottom:0}.setting-line label{font-size:13px;font-weight:600}.setting-control{display:flex;align-items:center;gap:9px}.setting-control select,.setting-control input[type=time]{padding:8px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+    .toast-stack{position:fixed;z-index:1000;right:20px;top:18px;width:min(390px,calc(100vw - 32px));display:grid;gap:10px;pointer-events:none}.toast{pointer-events:auto;display:grid;grid-template-columns:10px 1fr 28px;gap:12px;padding:15px 14px;background:#fff;border:1px solid var(--line);border-left:4px solid var(--green);border-radius:13px;box-shadow:0 12px 35px #122b1f26;animation:toast-in .22s ease-out}.toast.alert{border-left-color:var(--red)}.toast.warning{border-left-color:var(--amber)}.toast-dot{width:9px;height:9px;border-radius:50%;background:var(--green);margin-top:5px}.toast.alert .toast-dot{background:var(--red)}.toast.warning .toast-dot{background:var(--amber)}.toast-title{font-size:13px;font-weight:800;color:var(--ink)}.toast-message{font-size:12px;line-height:1.45;color:#58685e;margin-top:4px;overflow-wrap:anywhere}.toast-close{align-self:start;padding:3px 6px;background:transparent;color:#728078;font-size:18px;line-height:1}.toast-close:hover{background:#f0f4f1}@keyframes toast-in{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}}@media(max-width:600px){.toast-stack{right:12px;top:12px}}
     .state { display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:75px }.state strong {font:700 14px Manrope,sans-serif}.pill {border-radius:99px;padding:6px 10px;background:#edf2ef;color:#6e7b73;font-size:12px;font-weight:700}.pill.on {background:#e6f6e9;color:#218457}.pill.alert {background:#fff0ed;color:var(--red)}
     .lower { display:grid;grid-template-columns:minmax(0,1.7fr) minmax(310px,1fr);gap:14px;margin-top:14px }.chart-card {min-height:350px}.chart-wrap {height:275px;margin-top:12px}
     .events {max-height:360px;overflow:auto;margin-top:12px}.event {padding:13px 0;border-top:1px solid var(--line);display:grid;grid-template-columns:10px 1fr;gap:10px}.event-dot {width:8px;height:8px;border-radius:50%;margin-top:5px;background:var(--amber)}.event-dot.ok {background:var(--green)}.event-dot.bad {background:var(--red)}.event-title{font-weight:700;font-size:13px}.event-time{color:var(--muted);font-size:11px;margin-top:3px}.event-msg{font-size:12px;color:#526158;margin-top:5px;line-height:1.45}.email-status{color:var(--muted);font-size:10px;margin-top:5px}
@@ -32,16 +36,17 @@
     button {border:0;border-radius:9px;padding:11px 14px;background:var(--green);color:white;font:700 13px 'DM Sans',sans-serif;cursor:pointer}button.secondary{background:#edf3ee;color:#285d42}button:disabled{opacity:.55;cursor:wait}.notice{font-size:12px;margin-top:11px;color:var(--muted);line-height:1.5}.mode-note{padding:10px 12px;border-radius:10px;background:#f0f6f1;color:#4d6556;font-size:12px;margin-top:12px}
     .empty {color:var(--muted);text-align:center;padding:35px 10px;font-size:13px}.source-badge{font-size:11px;padding:5px 8px;background:#eef4ef;border-radius:7px;color:#577363}
     @media(max-width:950px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.status-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.lower{grid-template-columns:1fr}}
-    @media(max-width:600px){header{align-items:flex-start}.connection{font-size:11px}.grid{gap:9px}.card{padding:14px}.metric{min-height:128px}.value{font-size:29px}.status-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.bottom{grid-template-columns:1fr}.section-head{align-items:flex-start;flex-direction:column}}
+    @media(max-width:600px){header{align-items:flex-start}.connection{font-size:11px}.grid{gap:9px}.card{padding:14px}.metric{min-height:128px}.value{font-size:29px}.status-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.summary-wide{grid-column:span 2}.bottom{grid-template-columns:1fr}.section-head{align-items:flex-start;flex-direction:column}}
   </style>
 </head>
 <body>
+  <div id="toast-stack" class="toast-stack" role="region" aria-label="Thông báo mới" aria-live="polite"></div>
   <header>
     <div class="brand"><div class="mark">S3</div><div><h1>Smart Greenhouse</h1><div class="sub">Nhóm 3 · Theo dõi môi trường và thiết bị</div></div></div>
-    <div class="connection"><span id="connection-dot" class="dot"></span><span id="connection-text">Đang khởi tạo</span><span id="source-name"></span></div>
+    <div class="header-actions"><div class="connection"><span id="connection-dot" class="dot"></span><span id="connection-text">Đang khởi tạo</span><span id="source-name"></span></div>{% if auth_enabled %}<span class="header-user">{{ dashboard_username }}</span><form method="post" action="{{ url_for('logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit">Đăng xuất</button></form>{% endif %}</div>
   </header>
   <main>
-    <div class="section-head"><div><h2>Giám sát trực tiếp</h2><div class="hint">Dữ liệu lấy từ Blynk Cloud hoặc endpoint test của dashboard</div></div><span class="source-badge" id="last-update">Chưa có dữ liệu</span></div>
+    <div class="section-head"><div><h2>Giám sát trực tiếp</h2><div class="hint">Số đo mới nhất đọc trực tiếp từ Blynk Cloud</div></div><div class="toolbar-right"><span class="source-badge" id="last-update">Chưa có dữ liệu</span><button class="secondary" id="refresh-dashboard" type="button">↻ Làm mới</button></div></div>
     <section class="grid">
       <article class="card metric" style="--tint:#ef8d82"><div class="label">Nhiệt độ nhà kính</div><div class="value" id="temperature">— <span class="unit">°C</span></div><div class="foot" id="temp-range">Ngưỡng quạt: — °C</div></article>
       <article class="card metric" style="--tint:#44b9d2"><div class="label">Độ ẩm không khí</div><div class="value" id="humidity">— <span class="unit">%</span></div><div class="foot">Cảm biến DHT22</div></article>
@@ -57,6 +62,20 @@
       <article class="card state"><strong>Email</strong><span class="pill" id="email-state">—</span></article>
     </section>
 
+    <section class="card" style="margin-top:14px">
+      <div class="section-head"><div><h2>Tổng hợp trong ngày</h2><div class="hint" id="report-schedule">Thống kê trung bình, cực trị, cảnh báo và lần vượt ngưỡng nặng nhất</div></div><div class="summary-toolbar"><select id="source-filter" aria-label="Nguồn dữ liệu"><option value="blynk">Dữ liệu thật · Blynk</option><option value="test/post">Dữ liệu thử</option><option value="all">Tất cả nguồn</option></select><input id="summary-date" type="date" aria-label="Ngày cần xem"><button class="secondary" id="send-report">Gửi báo cáo thật ngày này</button></div></div>
+      <div class="summary-grid">
+        <article class="card summary-metric"><div class="label">Nhiệt độ trung bình</div><div class="summary-value" id="avg-temp">—</div><div class="summary-sub" id="avg-temp-threshold">Ngưỡng trung bình: —</div></article>
+        <article class="card summary-metric"><div class="label">Độ ẩm không khí trung bình</div><div class="summary-value" id="avg-humidity">—</div><div class="summary-sub" id="humidity-range">Thấp nhất / cao nhất: —</div></article>
+        <article class="card summary-metric"><div class="label">Độ ẩm đất trung bình</div><div class="summary-value" id="avg-soil">—</div><div class="summary-sub" id="soil-range-summary">Thấp nhất / ngưỡng bơm: —</div></article>
+        <article class="card summary-metric"><div class="label">Nhiệt độ cao nhất</div><div class="summary-value" id="max-temp">—</div><div class="summary-sub">Giá trị và thời điểm cao nhất trong ngày</div></article>
+        <article class="card summary-metric"><div class="label">Số cảnh báo</div><div class="summary-value" id="summary-alerts">—</div><div class="summary-sub" id="summary-samples">Bản ghi: —</div></article>
+        <article class="card summary-metric"><div class="label">Lần nghiêm trọng nhất</div><div class="summary-value" id="worst-event" style="font-size:17px">—</div><div class="summary-sub" id="worst-event-detail">—</div></article>
+        <article class="card summary-wide"><div class="label">Nhật ký sự kiện trong ngày</div><div class="events" id="summary-events"><div class="empty">Chưa có sự kiện</div></div><div class="notice" id="report-result"></div></article>
+      </div>
+      <div class="notice">Số bản ghi là số lần dashboard lấy dữ liệu, không phải số lần giá trị cảm biến thay đổi. Mỗi lần poll có thể lưu lại cùng một số đo.</div>
+    </section>
+
     <section class="lower">
       <article class="card chart-card"><div class="section-head"><div><h2>Lịch sử cảm biến</h2><div class="hint">Các lần lấy mẫu được lưu trong cơ sở dữ liệu</div></div><select id="range" aria-label="Khoảng thời gian" style="padding:8px;border:1px solid var(--line);border-radius:8px"><option value="24">24 giờ</option><option value="6">6 giờ</option><option value="1">1 giờ</option><option value="168">7 ngày</option></select></div><div class="chart-wrap"><canvas id="history-chart"></canvas></div><div class="hint" id="history-count"></div><div class="notice" id="history-storage"></div></article>
       <article class="card"><div class="section-head"><div><h2>Sự kiện và cảnh báo</h2><div class="hint">Cảnh báo vượt ngưỡng, phục hồi và trạng thái Blynk</div></div></div><div class="events" id="events"><div class="empty">Chưa có sự kiện</div></div></article>
@@ -67,14 +86,45 @@
         <form id="setpoint-form" class="formrow"><div class="field"><label for="temp-input">Nhiệt độ mục tiêu (°C)</label><input id="temp-input" type="number" min="15" max="60" step="0.5" value="32" required></div><div class="field"><label for="soil-input">Độ ẩm đất mục tiêu (%)</label><input id="soil-input" type="number" min="5" max="95" step="1" value="40" required></div><button id="save-setpoints">Lưu ngưỡng</button></form>
         <div class="mode-note">Độ ẩm không khí chỉ được theo dõi. Ngưỡng V8 điều khiển bơm theo độ ẩm đất.</div><div class="notice" id="setpoint-result"></div>
       </article>
-      <article class="card"><h2>Email cảnh báo</h2><div class="hint">Nút thử gửi email đến người nhận đã cấu hình trong biến môi trường trên máy chủ.</div><div class="formrow"><button class="secondary" id="test-email">Gửi email kiểm tra</button></div><div class="notice" id="email-result"></div><div class="notice">Chưa cấu hình email? Xem <code>dashboard/.env.example</code>. Không lưu mật khẩu/token trong mã nguồn.</div></article>
+      <article class="card"><h2>Cài đặt thông báo</h2><div class="hint">Bật/tắt email thật và đặt khoảng nghỉ giữa hai email để tránh gửi dồn.</div>
+        <div class="setting-line"><label for="email-enabled">Email cảnh báo và báo cáo</label><div class="setting-control"><input id="email-enabled" type="checkbox"></div></div>
+        <div class="setting-line"><label for="email-cooldown">Khoảng nghỉ gửi email (0–1440 phút)</label><div class="setting-control"><input id="email-cooldown" type="number" min="0" max="1440" step="1" value="15" style="width:125px"></div></div>
+        <div class="setting-line"><label for="daily-enabled">Báo cáo tổng hợp mỗi ngày</label><div class="setting-control"><input id="daily-enabled" type="checkbox"></div></div>
+        <div class="setting-line"><label for="daily-time">Giờ gửi báo cáo (giờ Việt Nam)</label><div class="setting-control"><input id="daily-time" type="time" value="20:00"></div></div>
+        <div class="formrow"><button id="save-notifications">Lưu cài đặt</button><button class="secondary" id="test-email">Gửi email thử</button></div><div class="notice" id="email-result"></div><div class="notice" id="email-config-hint">Cấu hình provider trong <code>dashboard/.env</code>. Không lưu mật khẩu/token trong mã nguồn.</div>
+      </article>
     </section>
   </main>
   <script>
     const $ = (id) => document.getElementById(id);
+    const csrf = document.querySelector('meta[name="csrf-token"]').content;
+    const csrfHeaders = {'X-CSRF-Token':csrf};
+    let notificationCursor = null;
+    const seenNotifications = new Set();
+    function showToast(title,message,tone='info',key=''){
+      if(key&&seenNotifications.has(key))return;
+      if(key)seenNotifications.add(key);
+      const stack=$('toast-stack'),toast=document.createElement('div');toast.className='toast'+(tone==='alert'?' alert':tone==='warning'?' warning':'');toast.setAttribute('role',tone==='alert'?'alert':'status');
+      const dot=document.createElement('span');dot.className='toast-dot';const body=document.createElement('div');const heading=document.createElement('div');heading.className='toast-title';heading.textContent=title;const text=document.createElement('div');text.className='toast-message';text.textContent=message;body.append(heading,text);
+      const close=document.createElement('button');close.className='toast-close';close.type='button';close.setAttribute('aria-label','Đóng thông báo');close.textContent='×';close.addEventListener('click',()=>toast.remove());toast.append(dot,body,close);stack.append(toast);
+      while(stack.children.length>4)stack.firstElementChild.remove();setTimeout(()=>toast.remove(),10000);
+    }
+    async function pollNotifications(){
+      try{
+        const url=notificationCursor?'/api/notifications?since='+encodeURIComponent(notificationCursor):'/api/notifications?bootstrap=1';
+        const data=await getJson(url);notificationCursor=data.cursor;
+        for(const item of data.items||[]){
+          if(item.type==='report'){showToast(item.title,item.message,item.emailStatus==='sent'?'info':'warning',item.key);continue;}
+          const emailText={sent:'Email đã gửi.',failed:'Gửi email thất bại.',not_configured:'Email chưa được cấu hình.',disabled:'Email đang tắt.',rate_limited:'Email bị giới hạn tần suất.',test_suppressed:'Dữ liệu test không gửi email.',not_applicable:''}[item.emailStatus]||'';
+          const message=[item.message,emailText].filter(Boolean).join(' · ');const recovered=item.kind.includes('recovered')||item.kind==='blynk_online';
+          const alert=['temperature_high','soil_dry','blynk_offline'].includes(item.kind);showToast(item.title,message,alert?'alert':recovered?'info':'warning',item.key);
+        }
+      }catch(e){}
+    }
     let historyChart;
     const fmt = (n, digits=1) => n === null || n === undefined ? '—' : Number(n).toFixed(digits);
     const timeText = (s) => s ? new Date(s).toLocaleString('vi-VN') : '—';
+    const clockText = (s) => s ? new Date(s).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'}) : '—';
     function statePill(id, on, onText='BẬT', offText='TẮT') { const el=$(id); el.textContent=on?onText:offText; el.className='pill'+(on?' on':''); }
     async function getJson(url) { const res=await fetch(url); if(!res.ok) throw new Error('HTTP '+res.status); return res.json(); }
     async function updateLive() {
@@ -99,8 +149,8 @@
     }
     async function updateHistory() {
       try {
-        const rows=await getJson('/api/history?hours='+$('range').value);
-        $('history-count').textContent=`${rows.length} mẫu dữ liệu`;
+        const rows=await getJson('/api/history?hours='+$('range').value+'&source='+encodeURIComponent($('source-filter').value));
+        $('history-count').textContent=`${rows.length} bản ghi · mỗi lần poll có thể lặp lại cùng số đo`;
         const labels=rows.map(x=>new Date(x.time).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'}));
         const datasets=[
           {label:'Nhiệt độ (°C)',data:rows.map(x=>x.temperature),borderColor:'#db7469',backgroundColor:'#db746922',yAxisID:'y',tension:.28,pointRadius:0},
@@ -113,8 +163,8 @@
     }
     async function updateEvents() {
       try {
-        const events=await getJson('/api/events?limit=80'), root=$('events'); root.replaceChildren();
-        if(!events.length){root.innerHTML='<div class="empty">Chưa có sự kiện. Gửi dữ liệu test hoặc kết nối Blynk.</div>';return;}
+        const events=await getJson('/api/events?limit=80&source='+encodeURIComponent($('source-filter').value)), root=$('events'); root.replaceChildren();
+        if(!events.length){root.innerHTML='<div class="empty">Chưa có cảnh báo thật cho nguồn đang chọn. Dữ liệu test chỉ dùng kiểm tra biểu đồ.</div>';return;}
         for(const ev of events){
           const row=document.createElement('div'); row.className='event';
           const dot=document.createElement('span'); dot.className='event-dot '+(ev.kind.includes('recovered')?'ok':(ev.kind.includes('high')||ev.kind.includes('dry')||ev.kind.includes('offline')?'bad':''));
@@ -127,15 +177,42 @@
         }
       } catch(e) { $('events').textContent='Không tải được danh sách sự kiện'; }
     }
-    async function updateConfig(){try{const c=await getJson('/api/config'); const el=$('email-state'); el.textContent=c.emailConfigured?'Đã cấu hình':'Chưa cấu hình';el.className='pill'+(c.emailConfigured?' on':'');$('history-storage').textContent=c.persistentHistory?'Đang dùng PostgreSQL bên ngoài để giữ log qua lần khởi động lại.':'Đang dùng SQLite cục bộ. Trên hosting Free, filesystem có thể bị xóa khi service ngủ/khởi động lại.';}catch(e){}}
+    async function updateSummary(){
+      try{
+        const s=await getJson('/api/summary?date='+encodeURIComponent($('summary-date').value)+'&source='+encodeURIComponent($('source-filter').value));
+        $('avg-temp').textContent=s.averageTemperature===null?'Chưa có dữ liệu':fmt(s.averageTemperature)+' °C';
+        $('avg-temp-threshold').textContent='Ngưỡng trung bình: '+fmt(s.averageTemperatureThreshold)+' °C';
+        $('avg-humidity').textContent=s.averageHumidity===null?'Chưa có dữ liệu':fmt(s.averageHumidity)+' %';
+        $('humidity-range').textContent=`Thấp nhất ${fmt(s.minHumidity?.value)}% lúc ${clockText(s.minHumidity?.time)} · cao nhất ${fmt(s.maxHumidity?.value)}% lúc ${clockText(s.maxHumidity?.time)}`;
+        $('avg-soil').textContent=s.averageSoilMoisture===null?'Chưa có dữ liệu':fmt(s.averageSoilMoisture)+' %';
+        $('soil-range-summary').textContent=`Thấp nhất ${fmt(s.minSoilMoisture?.value)}% · ngưỡng bơm TB ${fmt(s.averageSoilThreshold,0)}%`;
+        $('max-temp').textContent=s.maxTemperature?`${fmt(s.maxTemperature.value)} °C · ${clockText(s.maxTemperature.time)}`:'Chưa có dữ liệu';
+        $('summary-alerts').textContent=`${s.temperatureAlertCount} nhiệt · ${s.soilDryAlertCount} đất khô`;
+        $('summary-samples').textContent=`${s.sampleCount} bản ghi · poll khoảng ${s.pollIntervalSeconds}s/lần · ${s.otherEventCount} sự kiện khác`;
+        if(s.worstEpisode){$('worst-event').textContent=s.worstEpisode.type;$('worst-event-detail').textContent=`${fmt(s.worstEpisode.value)} · ngưỡng ${fmt(s.worstEpisode.threshold)} · lệch ${fmt(s.worstEpisode.difference)} lúc ${clockText(s.worstEpisode.time)}`;}else{$('worst-event').textContent='Không có';$('worst-event-detail').textContent='Không ghi nhận vượt ngưỡng trong ngày';}
+        const root=$('summary-events');root.replaceChildren();
+        if(!s.events.length){root.innerHTML='<div class="empty">Không có sự kiện trong ngày đã chọn</div>';}
+        for(const ev of s.events){const row=document.createElement('div');row.className='event';const dot=document.createElement('span');dot.className='event-dot '+(ev.title.includes('phục hồi')?'ok':(ev.title.includes('Cảnh báo')?'bad':''));const body=document.createElement('div');const title=document.createElement('div');title.className='event-title';title.textContent=ev.title;const when=document.createElement('div');when.className='event-time';when.textContent=clockText(ev.time);const msg=document.createElement('div');msg.className='event-msg';msg.textContent=ev.message;body.append(title,when,msg);row.append(dot,body);root.append(row);}
+      }catch(e){$('report-result').textContent='Không tải được báo cáo ngày.';}
+    }
+    async function updateConfig(){try{const c=await getJson('/api/config'); const el=$('email-state'); el.textContent=c.emailConfigured?`Sẵn sàng · ${c.emailProvider}`:'Chưa cấu hình';el.className='pill'+(c.emailConfigured?' on':'');$('email-config-hint').textContent=c.emailConfigured?`Provider: ${c.emailProvider}. Email gửi khi cảnh báo mới xuất hiện và theo giới hạn tần suất.`:'Chọn EMAIL_PROVIDER=resend, điền RESEND_API_KEY và EMAIL_TO trong dashboard/.env.';$('report-schedule').textContent=c.dailyReportEnabled?`Tự gửi báo cáo lúc ${c.dailyReportTime} (${c.reportTimezone}); thống kê trung bình, cực trị và cảnh báo.`:'Tự gửi báo cáo đang tắt.';$('history-storage').textContent=c.persistentHistory?'Đang dùng PostgreSQL bên ngoài để giữ log qua lần khởi động lại.':'Đang dùng SQLite cục bộ. Trên hosting Free, filesystem có thể bị xóa khi service ngủ/khởi động lại.';if(!c.blynkConfigured&&$('source-filter').value==='blynk'){$('source-filter').value='test/post';updateHistory();updateEvents();updateSummary();}}catch(e){}}
+    async function updateNotificationSettings(){try{const s=await getJson('/api/notification-settings');$('email-enabled').checked=s.emailEnabled;$('email-cooldown').value=String(s.emailCooldownMinutes);$('daily-enabled').checked=s.dailyReportEnabled;$('daily-time').value=s.dailyReportTime;}catch(e){}}
+    async function refreshDashboard(){const button=$('refresh-dashboard');button.disabled=true;button.textContent='Đang làm mới…';await Promise.all([updateLive(),updateHistory(),updateEvents(),updateSummary(),updateConfig(),updateNotificationSettings()]);button.textContent='✓ Đã làm mới';setTimeout(()=>{button.textContent='↻ Làm mới';button.disabled=false;},1200);}
+    $('refresh-dashboard').addEventListener('click',refreshDashboard);
     $('range').addEventListener('change',updateHistory);
     $('setpoint-form').addEventListener('submit',async e=>{
       e.preventDefault(); const btn=$('save-setpoints');btn.disabled=true;$('setpoint-result').textContent='Đang ghi ngưỡng lên Blynk…';
-      try{const res=await fetch('/api/setpoints',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({temperature:Number($('temp-input').value),soilMoisture:Number($('soil-input').value)})});const d=await res.json();$('setpoint-result').textContent=res.ok?'Đã gửi ngưỡng tới Blynk. Kiểm tra giá trị V7/V8 trên thiết bị.':(d.error||'Không cập nhật được.');}catch(err){$('setpoint-result').textContent='Lỗi kết nối dashboard.';}finally{btn.disabled=false;}
+      try{const res=await fetch('/api/setpoints',{method:'POST',headers:{'Content-Type':'application/json',...csrfHeaders},body:JSON.stringify({temperature:Number($('temp-input').value),soilMoisture:Number($('soil-input').value)})});const d=await res.json();$('setpoint-result').textContent=res.ok?'Đã gửi ngưỡng tới Blynk. Kiểm tra giá trị V7/V8 trên thiết bị.':(d.error||'Không cập nhật được.');}catch(err){$('setpoint-result').textContent='Lỗi kết nối dashboard.';}finally{btn.disabled=false;}
     });
-    $('test-email').addEventListener('click',async()=>{const b=$('test-email');b.disabled=true;$('email-result').textContent='Đang gửi…';try{const res=await fetch('/api/test-email',{method:'POST'});const d=await res.json();$('email-result').textContent=d.message;}catch(e){$('email-result').textContent='Không gọi được máy chủ.';}finally{b.disabled=false;}});
-    updateLive();updateHistory();updateEvents();updateConfig();
+    $('summary-date').value=new Date().toLocaleDateString('en-CA');
+    $('summary-date').addEventListener('change',updateSummary);
+    $('source-filter').addEventListener('change',()=>{updateHistory();updateEvents();updateSummary();});
+    $('save-notifications').addEventListener('click',async()=>{const b=$('save-notifications');b.disabled=true;$('email-result').textContent='Đang lưu cài đặt…';try{const res=await fetch('/api/notification-settings',{method:'POST',headers:{'Content-Type':'application/json',...csrfHeaders},body:JSON.stringify({emailEnabled:$('email-enabled').checked,emailCooldownMinutes:Number($('email-cooldown').value),dailyReportEnabled:$('daily-enabled').checked,dailyReportTime:$('daily-time').value})});const d=await res.json();$('email-result').textContent=res.ok?'Đã lưu cài đặt thông báo.':(d.error||'Không lưu được.');if(res.ok)showToast('Đã lưu cài đặt','Thiết lập email và báo cáo đã được cập nhật.','info');}catch(e){$('email-result').textContent='Không gọi được máy chủ.';}finally{b.disabled=false;}});
+    $('send-report').addEventListener('click',async()=>{if($('source-filter').value!=='blynk'){$('report-result').textContent='Email báo cáo chỉ lấy dữ liệu thật từ Blynk. Hãy chọn nguồn Blynk trước khi gửi.';return;}const b=$('send-report');b.disabled=true;$('report-result').textContent='Đang gửi báo cáo dữ liệu thật…';try{const res=await fetch('/api/daily-report',{method:'POST',headers:{'Content-Type':'application/json',...csrfHeaders},body:JSON.stringify({date:$('summary-date').value})});const d=await res.json();$('report-result').textContent=d.message;showToast(res.ok?'Đã gửi báo cáo ngày':'Chưa gửi được báo cáo',d.message,res.ok?'info':'warning',`report:${d.reportDate||$('summary-date').value}`);}catch(e){$('report-result').textContent='Không gọi được máy chủ.';showToast('Lỗi gửi báo cáo','Không kết nối được máy chủ dashboard.','warning');}finally{b.disabled=false;}});
+    $('test-email').addEventListener('click',async()=>{const b=$('test-email');b.disabled=true;$('email-result').textContent='Đang gửi…';try{const res=await fetch('/api/test-email',{method:'POST',headers:csrfHeaders});const d=await res.json();$('email-result').textContent=`${d.provider||''}: ${d.message}`;showToast(res.ok?'Email thử đã gửi':'Email thử chưa gửi được',d.message,res.ok?'info':'warning');}catch(e){$('email-result').textContent='Không gọi được máy chủ.';showToast('Lỗi gửi email','Không kết nối được máy chủ dashboard.','warning');}finally{b.disabled=false;}});
+    updateLive();updateHistory();updateEvents();updateSummary();updateConfig();updateNotificationSettings();pollNotifications();
     setInterval(updateLive,5000);setInterval(updateHistory,15000);setInterval(updateEvents,10000);
+    setInterval(pollNotifications,5000);
   </script>
 </body>
 </html>

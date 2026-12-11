@@ -67,7 +67,7 @@ Firmware chỉ xử lý lệnh có chat ID khớp `TELEGRAM_CHAT_ID`; nếu dùn
 
 ## Dashboard Python, lịch sử và email
 
-Ứng dụng trong `dashboard/` lấy datastream V0–V9 bằng Blynk Device HTTPS API, lưu mẫu và cảnh báo vào SQLite khi chạy cục bộ, rồi hiển thị biểu đồ lịch sử. Có thể thử endpoint nhận dữ liệu bằng lệnh `python dashboard/send_test_data.py --case temperature-high` hoặc `--case soil-dry`; endpoint trả dữ liệu đã nhận và tạo sự kiện cảnh báo. Blynk External API dùng Device Auth Token để lấy datastreams; giữ token trong `.env`, không trong mã nguồn.
+Ứng dụng trong `dashboard/` lấy datastream V0–V9 bằng Blynk Device HTTPS API, lưu mẫu và cảnh báo vào SQLite khi chạy cục bộ, rồi hiển thị biểu đồ lịch sử. Có thể thử endpoint nhận dữ liệu bằng lệnh `python dashboard/send_test_data.py --case temperature-high` hoặc `--case soil-dry`; mẫu test được tách nguồn, không tạo cảnh báo thật và không gửi email. Bộ lọc dashboard cho phép xem Blynk, dữ liệu test hoặc tất cả. Blynk External API dùng Device Auth Token để lấy datastreams; giữ token trong `.env`, không trong mã nguồn. Dashboard có phần tổng hợp theo ngày: trung bình nhiệt độ/độ ẩm, cực trị, số cảnh báo và tình huống lệch ngưỡng nghiêm trọng nhất; có thể chọn ngày và gửi báo cáo HTML qua email.
 
 Chạy cục bộ trên Windows PowerShell:
 
@@ -79,13 +79,15 @@ pip install -r requirements.txt
 Copy-Item .env.example .env
 ```
 
-Điền `BLYNK_AUTH_TOKEN`, mật khẩu dashboard, `INGEST_API_KEY` và cấu hình email trong `dashboard/.env`, sau đó chạy `python app.py` và mở `http://127.0.0.1:5000`. Khi chưa điền Blynk token, dùng `python send_test_data.py --case temperature-high`; để thử phục hồi, gửi tiếp `python send_test_data.py --case recovery`. Dữ liệu test cũng được lưu và hiển thị trong biểu đồ/lịch sử.
+Điền `BLYNK_AUTH_TOKEN`, `DASHBOARD_USER`, mật khẩu dashboard, `SECRET_KEY`, `INGEST_API_KEY` và cấu hình email trong `dashboard/.env`, sau đó chạy `python app.py` và mở `http://127.0.0.1:5000`. Tạo các chuỗi bí mật bằng `python -c "import secrets; print(secrets.token_urlsafe(48))"`; chạy lệnh riêng cho `SECRET_KEY` và `INGEST_API_KEY`. Khi chưa điền Blynk token, dùng `python send_test_data.py --case temperature-high`; dữ liệu này được phân loại riêng và không tạo cảnh báo/email thật.
 
-Email hỗ trợ Resend API qua HTTPS hoặc SMTP. Ở máy cá nhân có thể dùng Gmail App Password; trên Render nên dùng Resend vì gói Render Free chặn SMTP outbound. Resend yêu cầu cấu hình người gửi phù hợp với tài khoản/domain. Nút **Gửi email kiểm tra** xác nhận email hoạt động. Khi nhiệt độ/độ ẩm đất vượt ngưỡng, dashboard tạo event và gửi email nếu đã cấu hình; khi ổn định sẽ ghi nhận sự kiện phục hồi.
+Email hỗ trợ Resend API qua HTTPS hoặc SMTP. Mẫu cấu hình dùng `EMAIL_PROVIDER=resend`; điền `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_TO` trong `dashboard/.env`. Resend yêu cầu người gửi phù hợp với tài khoản/domain. Không cần điền `SMTP_*` khi chọn Resend. Email có thể bật/tắt trên dashboard và cài khoảng nghỉ từ 0 đến 1440 phút; email thử cũng tuân theo giới hạn. Cảnh báo thật từ Blynk chỉ gửi lúc trạng thái mới xuất hiện, không gửi lại ở mỗi lần poll; các cảnh báo test không gửi ra ngoài. Khi dashboard đang mở, toast hiện cảnh báo Blynk mới, trạng thái gửi email và kết quả báo cáo tự động; dữ liệu test không phát toast. Báo cáo ngày có thể bật/tắt và đặt giờ trực tiếp trên giao diện. Cần để dashboard/server chạy tại thời điểm gửi.
+
+Khi bật bảo vệ, dashboard dùng trang đăng nhập riêng với cookie phiên, CSRF token, giới hạn thử mật khẩu và thời hạn phiên 12 giờ. Trên Render bắt buộc đặt `DASHBOARD_USER`, `DASHBOARD_PASSWORD`, `SECRET_KEY` và `INGEST_API_KEY` trong Environment; không dùng giá trị mẫu. SQLite cục bộ giữ cấu hình và log trên máy, còn online nên dùng PostgreSQL để giữ cài đặt, lịch sử và trạng thái email qua lần khởi động lại.
 
 Có thể triển khai `render.yaml` thành web service miễn phí trên Render và dùng PostgreSQL bên ngoài qua `DATABASE_URL` để giữ lịch sử. Gói Render Free sẽ tự sleep sau 15 phút không có truy cập và filesystem cục bộ không bền; vì vậy SQLite online có thể mất log khi service restart/sleep. Free Postgres trên Render hiện hết hạn sau 30 ngày; Supabase Free là lựa chọn database ngoài nhưng project có thể bị pause khi ít hoạt động. Đây là bản demo; để gửi cảnh báo liên tục 24/7, nên dùng Blynk Events/email hoặc server không sleep.
 
-Thiết lập Render: push repo lên GitHub, tạo Blueprint từ repo để dùng `render.yaml`, đặt biến môi trường bí mật trong Render Dashboard (`BLYNK_AUTH_TOKEN`, `DASHBOARD_PASSWORD`, `INGEST_API_KEY`, `DATABASE_URL`, `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_TO`). Không commit `dashboard/.env`. Mở URL Render để xem dashboard; với dịch vụ Free, nếu ngủ thì lần truy cập đầu có thể cần đợi máy chủ khởi động.
+Thiết lập Render: push repo lên GitHub, tạo Blueprint từ repo để dùng `render.yaml`, đặt biến môi trường bí mật trong Render Dashboard (`BLYNK_AUTH_TOKEN`, `DASHBOARD_PASSWORD`, `SECRET_KEY`, `INGEST_API_KEY`, `DATABASE_URL`, `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_TO`). `EMAIL_PROVIDER` được đặt là `resend`. Không commit `dashboard/.env`. Mở URL Render để xem dashboard; với dịch vụ Free, nếu ngủ thì lần truy cập đầu có thể cần đợi máy chủ khởi động.
 
 Dashboard và email được cấu hình trong tài khoản Blynk, không được tạo tự động từ mã nguồn trong repo này. Các bước trên hướng dẫn cách ghép datastream/widget với firmware.
 

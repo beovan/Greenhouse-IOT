@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>Đăng nhập · Smart Greenhouse</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+  <style>
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(circle at 12% 10%,#d9f66b55,transparent 32%),linear-gradient(135deg,#edf4ef,#f8faf8 55%,#e7f0ea);font:15px 'DM Sans',sans-serif;color:#183328}.login{width:min(420px,calc(100% - 32px));padding:34px;background:#fff;border:1px solid #e2ebe4;border-radius:22px;box-shadow:0 22px 65px #1b49301c}.mark{width:54px;height:54px;display:grid;place-items:center;border-radius:17px;background:#d9f66b;color:#17442f;font:800 20px Manrope,sans-serif}.eyebrow{margin-top:24px;color:#23845a;text-transform:uppercase;letter-spacing:.12em;font-size:11px;font-weight:700}h1{font:800 26px Manrope,sans-serif;margin:7px 0}.sub{color:#728078;line-height:1.5;margin-bottom:24px}.field{display:grid;gap:7px;margin:14px 0}.field label{font-size:12px;font-weight:700;color:#52665a}.field input{width:100%;padding:12px;border:1px solid #d9e3dc;border-radius:10px;font:15px 'DM Sans',sans-serif;outline-color:#25845b}.error{padding:10px 12px;border-radius:9px;background:#fff1ef;color:#b84237;font-size:13px;margin:12px 0}button{width:100%;padding:13px;border:0;border-radius:10px;background:#218457;color:white;font:700 14px 'DM Sans',sans-serif;cursor:pointer;margin-top:8px}button:hover{background:#176c46}.foot{font-size:11px;color:#829087;text-align:center;margin-top:20px}
+  </style>
+</head>
+<body>
+  <main class="login">
+    <div class="mark">S3</div>
+    <div class="eyebrow">Smart Greenhouse · Nhóm 3</div>
+    <h1>Chào mừng trở lại</h1>
+    <div class="sub">Đăng nhập để xem dữ liệu cảm biến, cảnh báo và lịch sử nhà kính.</div>
+    {% if error %}<div class="error" role="alert">{{ error }}</div>{% endif %}
+    <form method="post" action="{{ url_for('login') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="field"><label for="username">Tên đăng nhập</label><input id="username" name="username" autocomplete="username" required autofocus></div>
+      <div class="field"><label for="password">Mật khẩu</label><input id="password" name="password" type="password" autocomplete="current-password" required></div>
+      <button type="submit">Đăng nhập an toàn</button>
+    </form>
+    <div class="foot">Phiên đăng nhập được bảo vệ và tự hết hạn sau 12 giờ.</div>
+  </main>
+</body>
+</html>

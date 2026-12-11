@@ -17,13 +17,27 @@ services:
         value: greenhouse
       - key: DASHBOARD_PASSWORD
         sync: false
+      - key: SECRET_KEY
+        sync: false
       - key: INGEST_API_KEY
         sync: false
       - key: DATABASE_URL
         sync: false
       - key: RESEND_API_KEY
         sync: false
+      - key: EMAIL_PROVIDER
+        value: resend
       - key: EMAIL_FROM
         sync: false
       - key: EMAIL_TO
         sync: false
+      - key: DAILY_REPORT_ENABLED
+        value: "true"
+      - key: DAILY_REPORT_HOUR
+        value: "20"
+      - key: DAILY_REPORT_MINUTE
+        value: "0"
+      - key: REPORT_TIMEZONE
+        value: Asia/Ho_Chi_Minh
+      - key: EMAIL_ALERT_COOLDOWN_MINUTES
+        value: "15"
