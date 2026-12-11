@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: smart-greenhouse-dashboard
+    runtime: python
+    plan: free
+    buildCommand: pip install -r dashboard/requirements.txt
+    startCommand: cd dashboard && gunicorn app:app --workers 1 --threads 4 --timeout 30
+    healthCheckPath: /healthz
+    envVars:
+      - key: BLYNK_BASE_URL
+        value: https://blynk.cloud
+      - key: BLYNK_POLL_SECONDS
+        value: "10"
+      - key: BLYNK_AUTH_TOKEN
+        sync: false
+      - key: DASHBOARD_USER
+        value: greenhouse
+      - key: DASHBOARD_PASSWORD
+        sync: false
+      - key: INGEST_API_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      - key: EMAIL_TO
+        sync: false

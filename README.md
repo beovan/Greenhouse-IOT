@@ -6,7 +6,7 @@ Dự án sử dụng ESP32 để theo dõi nhiệt độ, độ ẩm không khí
 
 - Đọc DHT22 và cảm biến độ ẩm đất. Mô phỏng có chip đất tự tạo `soil_sensor` với thanh chỉnh 0–100%; biến trở cũ vẫn được giữ trong sơ đồ làm nguồn thay thế.
 - Hiển thị cảm biến, chế độ hoạt động và trạng thái quạt/bơm trên LCD 1602 I2C.
-- Chế độ **AUTO**: quạt bật khi nhiệt độ trên 32 °C; bơm bật khi độ ẩm đất dưới 40%, tắt khi đạt ít nhất 55% sau thời gian chạy tối thiểu 5 giây; còi cảnh báo khi nhiệt độ cao hoặc đất khô.
+- Chế độ **AUTO**: quạt bật khi nhiệt độ vượt ngưỡng nhiệt độ đang đặt; bơm bật khi độ ẩm đất thấp hơn ngưỡng đất, rồi tắt khi đạt ngưỡng đất +15 điểm phần trăm (tối đa 100%) sau thời gian chạy tối thiểu 5 giây; còi cảnh báo khi nhiệt độ cao hoặc đất khô.
 - Chế độ **MANUAL**: điều khiển quạt, bơm, còi từ Blynk. Gửi lệnh thiết bị từ xa sẽ tự chuyển hệ thống sang thủ công.
 - LED đỏ báo nhiệt độ cao, LED vàng báo đất khô, LED xanh báo điều kiện cảm biến bình thường.
 
@@ -33,9 +33,61 @@ Dự án sử dụng ESP32 để theo dõi nhiệt độ, độ ẩm không khí
 | V4 | Pump Status | Lệnh và trạng thái bơm |
 | V5 | Buzzer | Lệnh và trạng thái còi |
 | V6 | Auto Mode | 1 = tự động, 0 = thủ công |
+| V7 | Temp Threshold | Ngưỡng quạt theo nhiệt độ (15–60 °C) |
+| V8 | Soil Threshold | Ngưỡng bật bơm theo độ ẩm đất (5–95%) |
 | V9 | System Status | Mô tả trạng thái hệ thống |
 
-Gắn widget **Switch** với V3, V4, V5 và V6 để gửi lệnh. Widget chỉ báo như LED hoặc Gauge chỉ hiển thị, không điều khiển thiết bị. Các datastream V7/V8 có thể có trên dashboard nhưng firmware hiện chưa nhận giá trị ngưỡng từ hai pin này; ngưỡng 32 °C và 40% đang cố định trong mã nguồn.
+Gắn widget **Switch** với V3, V4, V5 và V6 để gửi lệnh. Gắn **Number Input** với V7 và V8 để nhập ngưỡng từ web/app Blynk. V7 mặc định 32 °C; V8 mặc định 40%. Có thể sửa ngưỡng trong cả AUTO lẫn MANUAL; khi ở MANUAL, ngưỡng được lưu làm giá trị mục tiêu cho lần chạy AUTO sau nhưng không tự bật/tắt thiết bị. Công tắc quạt/bơm vẫn điều khiển trực tiếp. Khi nhập ngưỡng qua Python dashboard, ESP32 đồng bộ V7/V8 từ Blynk định kỳ (tối đa khoảng 10 giây); nhập trực tiếp trên Blynk hoặc Telegram được áp dụng ngay.
+
+### Thiết lập dashboard, biểu đồ và email cảnh báo
+
+1. Trong Template > Datastreams, tạo V7 kiểu **Double**, min 15, max 60, default 32, unit °C; tạo V8 kiểu **Integer**, min 5, max 95, default 40, unit %. Bật tùy chọn đồng bộ giá trị mới nhất từ server khi thiết bị kết nối lại để giữ ngưỡng đã chỉnh.
+2. Trong Web Dashboard và Mobile Dashboard, thêm Number Input cho V7/V8; Switch cho V3–V6; Gauge/Label cho V0–V2 và V9. Web và mobile cần cấu hình widget riêng nhưng có thể dùng chung datastream.
+3. Thêm Chart với V0, V1, V2 để xem dữ liệu cảm biến theo thời gian. Blynk Chart hỗ trợ xem dữ liệu lịch sử; thời gian lưu/giới hạn phụ thuộc gói dịch vụ và cấu hình tài khoản.
+4. Trong Template > Events, tạo event code `greenhouse_alert` và cho phép event gửi notification. Firmware hiện gọi event này khi AUTO phát hiện nhiệt độ vượt ngưỡng hoặc đất khô. Trong Device > Notification Settings, chọn kênh Email và người nhận. Blynk chỉ gửi email sau khi event và recipient được cấu hình trong tài khoản.
+
+### Điều khiển và cảnh báo qua Telegram
+
+Firmware hỗ trợ bot Telegram qua thư viện `UniversalTelegramBot` và HTTPS có xác thực chứng chỉ. Trong `include/secrets.h` (file riêng, Git bỏ qua), đặt `ENABLE_TELEGRAM true`, token BotFather vào `TELEGRAM_BOT_TOKEN` và chat ID được phép điều khiển vào `TELEGRAM_CHAT_ID`. Các placeholder trong `secrets.h.example` không gửi tin cho đến khi được thay bằng cấu hình thật. Sau khi điền, nạp lại firmware và xem Serial Monitor; bot gửi tin xác nhận kết nối nếu Wi-Fi và thông tin hợp lệ.
+
+Gửi lệnh trong chat đã khai báo:
+
+| Lệnh | Tác dụng |
+|---|---|
+| `/status` | Trả về nhiệt độ, độ ẩm không khí/đất, trạng thái thiết bị và ngưỡng |
+| `/fan_on`, `/fan_off` | Bật/tắt quạt và chuyển sang MANUAL |
+| `/pump_on`, `/pump_off` | Bật/tắt bơm và chuyển sang MANUAL |
+| `/buzzer_on`, `/buzzer_off` | Bật/tắt còi và chuyển sang MANUAL |
+| `/auto`, `/manual` | Chọn chế độ tự động/thủ công |
+| `/temp 32.5` | Đặt ngưỡng quạt theo nhiệt độ (15–60 °C) |
+| `/soil 40` | Đặt ngưỡng bật bơm theo độ ẩm đất (5–95%) |
+| `/help` | Hiện danh sách lệnh |
+
+Firmware chỉ xử lý lệnh có chat ID khớp `TELEGRAM_CHAT_ID`; nếu dùng nhóm, tất cả thành viên trong nhóm đó có thể gửi lệnh. Cảnh báo Telegram được gửi khi môi trường vượt ngưỡng, nhắc lại tối đa mỗi 5 phút và báo khi trở về ngưỡng. Token đã từng bị lộ trong ảnh cần thu hồi bằng BotFather rồi thay bằng token mới; không đưa token mới lên README, ảnh báo cáo hoặc Git.
+
+## Dashboard Python, lịch sử và email
+
+Ứng dụng trong `dashboard/` lấy datastream V0–V9 bằng Blynk Device HTTPS API, lưu mẫu và cảnh báo vào SQLite khi chạy cục bộ, rồi hiển thị biểu đồ lịch sử. Có thể thử endpoint nhận dữ liệu bằng lệnh `python dashboard/send_test_data.py --case temperature-high` hoặc `--case soil-dry`; endpoint trả dữ liệu đã nhận và tạo sự kiện cảnh báo. Blynk External API dùng Device Auth Token để lấy datastreams; giữ token trong `.env`, không trong mã nguồn.
+
+Chạy cục bộ trên Windows PowerShell:
+
+```powershell
+cd dashboard
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+Copy-Item .env.example .env
+```
+
+Điền `BLYNK_AUTH_TOKEN`, mật khẩu dashboard, `INGEST_API_KEY` và cấu hình email trong `dashboard/.env`, sau đó chạy `python app.py` và mở `http://127.0.0.1:5000`. Khi chưa điền Blynk token, dùng `python send_test_data.py --case temperature-high`; để thử phục hồi, gửi tiếp `python send_test_data.py --case recovery`. Dữ liệu test cũng được lưu và hiển thị trong biểu đồ/lịch sử.
+
+Email hỗ trợ Resend API qua HTTPS hoặc SMTP. Ở máy cá nhân có thể dùng Gmail App Password; trên Render nên dùng Resend vì gói Render Free chặn SMTP outbound. Resend yêu cầu cấu hình người gửi phù hợp với tài khoản/domain. Nút **Gửi email kiểm tra** xác nhận email hoạt động. Khi nhiệt độ/độ ẩm đất vượt ngưỡng, dashboard tạo event và gửi email nếu đã cấu hình; khi ổn định sẽ ghi nhận sự kiện phục hồi.
+
+Có thể triển khai `render.yaml` thành web service miễn phí trên Render và dùng PostgreSQL bên ngoài qua `DATABASE_URL` để giữ lịch sử. Gói Render Free sẽ tự sleep sau 15 phút không có truy cập và filesystem cục bộ không bền; vì vậy SQLite online có thể mất log khi service restart/sleep. Free Postgres trên Render hiện hết hạn sau 30 ngày; Supabase Free là lựa chọn database ngoài nhưng project có thể bị pause khi ít hoạt động. Đây là bản demo; để gửi cảnh báo liên tục 24/7, nên dùng Blynk Events/email hoặc server không sleep.
+
+Thiết lập Render: push repo lên GitHub, tạo Blueprint từ repo để dùng `render.yaml`, đặt biến môi trường bí mật trong Render Dashboard (`BLYNK_AUTH_TOKEN`, `DASHBOARD_PASSWORD`, `INGEST_API_KEY`, `DATABASE_URL`, `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_TO`). Không commit `dashboard/.env`. Mở URL Render để xem dashboard; với dịch vụ Free, nếu ngủ thì lần truy cập đầu có thể cần đợi máy chủ khởi động.
+
+Dashboard và email được cấu hình trong tài khoản Blynk, không được tạo tự động từ mã nguồn trong repo này. Các bước trên hướng dẫn cách ghép datastream/widget với firmware.
 
 ## Cấu hình và chạy
 

@@ -6,8 +6,22 @@
 #include "soc/rtc_cntl_reg.h"
 #include <WiFi.h>
 #include <WiFiClient.h>
+#ifndef ENABLE_TELEGRAM
+#define ENABLE_TELEGRAM true
+#endif
+#ifndef TELEGRAM_BOT_TOKEN
+#define TELEGRAM_BOT_TOKEN ""
+#endif
+#ifndef TELEGRAM_CHAT_ID
+#define TELEGRAM_CHAT_ID ""
+#endif
+#if ENABLE_TELEGRAM
+#include <WiFiClientSecure.h>
+#include <UniversalTelegramBot.h>
+#endif
 #include <DHT.h>
 #include <LiquidCrystal_I2C.h>
+#include <time.h>
 
 #if ENABLE_BLYNK
 #include <BlynkSimpleEsp32.h>
@@ -36,9 +50,9 @@ const int LED_YELLOW_PIN = 12;
 const int LED_GREEN_PIN = 13;
 const int BUZZER_PIN = 19;
 
-const float TEMPERATURE_THRESHOLD = 32.0;
-const int SOIL_MOISTURE_THRESHOLD = 40;
-const int SOIL_PUMP_OFF_THRESHOLD = 55;
+// Defaults are used until Blynk sends the saved V7/V8 threshold values.
+float temperatureThreshold = 32.0;
+int soilMoistureThreshold = 40;
 const bool ENABLE_PUMP = true;
 const unsigned long PUMP_MIN_ON_TIME = 5000;
 
@@ -50,7 +64,10 @@ const int BLYNK_VPIN_FAN_CONTROL = V3;
 const int BLYNK_VPIN_PUMP_CONTROL = V4;
 const int BLYNK_VPIN_BUZZER_CONTROL = V5;
 const int BLYNK_VPIN_AUTO_MODE = V6;       // 1 = AUTO, 0 = MANUAL
+const int BLYNK_VPIN_TEMP_THRESHOLD = V7;
+const int BLYNK_VPIN_SOIL_THRESHOLD = V8;
 const int BLYNK_VPIN_SYSTEM_STATUS = V9;
+const unsigned long BLYNK_SETPOINT_SYNC_INTERVAL = 10000;
 BlynkTimer systemTimer;
 #endif
 
@@ -84,6 +101,16 @@ unsigned long lastCycleTime = 0;
 const unsigned long CYCLE_INTERVAL = 2500;
 unsigned long lastReconnectTime = 0;
 const unsigned long RECONNECT_INTERVAL = 30000;
+
+#if ENABLE_TELEGRAM
+WiFiClientSecure telegramClient;
+UniversalTelegramBot telegramBot(TELEGRAM_BOT_TOKEN, telegramClient);
+unsigned long lastTelegramPollTime = 0;
+const unsigned long TELEGRAM_POLL_INTERVAL = 2000;
+unsigned long lastTelegramAlertTime = 0;
+const unsigned long TELEGRAM_ALERT_COOLDOWN = 300000;
+bool wasInTelegramAlertState = false;
+#endif
 
 
 void activateRelay(int relayPin) {
@@ -231,11 +258,11 @@ bool isSensorDataValid() {
 }
 
 bool isTemperatureTooHigh() {
-  return currentTemperature > TEMPERATURE_THRESHOLD;
+  return currentTemperature > temperatureThreshold;
 }
 
 bool isSoilTooDry() {
-  return currentSoilMoisturePercent < SOIL_MOISTURE_THRESHOLD;
+  return currentSoilMoisturePercent < soilMoistureThreshold;
 }
 
 void setFanState(bool active) {
@@ -295,7 +322,7 @@ void controlPumpBasedOnSoilMoisture() {
   if (!isPumpActive && isSoilTooDry()) {
     setPumpState(true);
   } else if (isPumpActive &&
-             currentSoilMoisturePercent >= SOIL_PUMP_OFF_THRESHOLD &&
+             currentSoilMoisturePercent >= min(soilMoistureThreshold + 15, 100) &&
              millis() - pumpStartTime >= PUMP_MIN_ON_TIME) {
     setPumpState(false);
   }
@@ -394,6 +421,201 @@ String getSystemStatusText() {
   return "TU DONG | Moi truong on dinh";
 }
 
+#if ENABLE_TELEGRAM
+bool isTelegramConfigured() {
+  return TELEGRAM_BOT_TOKEN[0] != '\0' && TELEGRAM_CHAT_ID[0] != '\0' &&
+         String(TELEGRAM_BOT_TOKEN).indexOf("Dien_Token_") != 0 &&
+         String(TELEGRAM_CHAT_ID).indexOf("Dien_Chat_") != 0;
+}
+
+bool sendTelegramMessage(const String& message) {
+  if (!isTelegramConfigured() || WiFi.status() != WL_CONNECTED) return false;
+  bool sent = telegramBot.sendMessage(TELEGRAM_CHAT_ID, message, "");
+  Serial.printf("[TELEGRAM] Gui tin nhan %s\r\n", sent ? "thanh cong" : "that bai");
+  return sent;
+}
+
+String getTelegramStatusMessage() {
+  String message = "NHA KINH THONG MINH - NHOM 3\n";
+  message += "Nhiet do: " + String(currentTemperature, 1) + " C (nguong " + String(temperatureThreshold, 1) + " C)\n";
+  message += "Do am khong khi: " + String(currentHumidity, 1) + "%\n";
+  message += "Do am dat: " + String(currentSoilMoisturePercent) + "% (bat bom duoi " + String(soilMoistureThreshold) + "%)\n";
+  message += "Quat: " + String(isFanActive ? "BAT" : "TAT") +
+             " | Bom: " + String(isPumpActive ? "BAT" : "TAT") +
+             " | Coi: " + String(isBuzzerActive ? "BAT" : "TAT") + "\n";
+  message += "Che do: " + String(isAutoMode ? "TU DONG" : "THU CONG");
+  return message;
+}
+
+void setManualActuatorFromTelegram(const char* name, bool turnOn, void (*applyFn)(bool)) {
+  isAutoMode = false;
+  applyFn(turnOn);
+  Serial.printf("[TELEGRAM] %s: %s\r\n", name, turnOn ? "BAT" : "TAT");
+#if ENABLE_BLYNK
+  if (Blynk.connected()) {
+    Blynk.virtualWrite(BLYNK_VPIN_AUTO_MODE, 0);
+    Blynk.virtualWrite(BLYNK_VPIN_FAN_CONTROL, isFanActive ? 1 : 0);
+    Blynk.virtualWrite(BLYNK_VPIN_PUMP_CONTROL, isPumpActive ? 1 : 0);
+    Blynk.virtualWrite(BLYNK_VPIN_BUZZER_CONTROL, isBuzzerActive ? 1 : 0);
+    Blynk.virtualWrite(BLYNK_VPIN_SYSTEM_STATUS, getSystemStatusText());
+  }
+#endif
+  updateLcd();
+  sendTelegramMessage(String(name) + (turnOn ? " da BAT." : " da TAT.") + "\n" + getTelegramStatusMessage());
+}
+
+void handleTelegramCommand(const telegramMessage& message) {
+  // Only accept commands from the chat configured by the device owner.
+  if (message.chat_id != String(TELEGRAM_CHAT_ID)) {
+    Serial.println("[TELEGRAM] Tu choi lenh tu chat ID khong duoc phep.");
+    return;
+  }
+
+  String command = message.text;
+  command.trim();
+  int mentionPosition = command.indexOf('@');
+  if (mentionPosition >= 0) command = command.substring(0, mentionPosition);
+  command.toLowerCase();
+
+  int separator = command.indexOf(' ');
+  String commandName = separator >= 0 ? command.substring(0, separator) : command;
+  String argument = separator >= 0 ? command.substring(separator + 1) : "";
+  argument.trim();
+
+  if (commandName == "/start" || commandName == "/help") {
+    sendTelegramMessage("Lenh dieu khien:\n/status - xem trang thai\n/fan_on, /fan_off\n/pump_on, /pump_off\n/buzzer_on, /buzzer_off\n/auto, /manual\n/temp 32.5 - dat nguong nhiet 15-60 C\n/soil 40 - dat nguong do am dat 5-95%");
+  } else if (commandName == "/status") {
+    sendTelegramMessage(getTelegramStatusMessage());
+  } else if (commandName == "/temp") {
+    float value = argument.toFloat();
+    if (argument.length() == 0 || value < 15.0 || value > 60.0) {
+      sendTelegramMessage("Cu phap: /temp 32.5 (nhan 15-60 C).");
+      return;
+    }
+    temperatureThreshold = value;
+    if (isAutoMode) applyAutoControl();
+#if ENABLE_BLYNK
+    if (Blynk.connected()) Blynk.virtualWrite(BLYNK_VPIN_TEMP_THRESHOLD, temperatureThreshold);
+#endif
+    updateLcd();
+    sendTelegramMessage("Da dat nguong nhiet do " + String(temperatureThreshold, 1) + " C.\n" + getTelegramStatusMessage());
+  } else if (commandName == "/soil") {
+    int value = argument.toInt();
+    if (argument.length() == 0 || value < 5 || value > 95) {
+      sendTelegramMessage("Cu phap: /soil 40 (nhan 5-95%). Day la do am dat.");
+      return;
+    }
+    soilMoistureThreshold = value;
+    if (isAutoMode) applyAutoControl();
+#if ENABLE_BLYNK
+    if (Blynk.connected()) Blynk.virtualWrite(BLYNK_VPIN_SOIL_THRESHOLD, soilMoistureThreshold);
+#endif
+    updateLcd();
+    sendTelegramMessage("Da dat nguong do am dat " + String(soilMoistureThreshold) + "%.\n" + getTelegramStatusMessage());
+  } else if (commandName == "/fan_on") {
+    setManualActuatorFromTelegram("Quat", true, setFanState);
+  } else if (commandName == "/fan_off") {
+    setManualActuatorFromTelegram("Quat", false, setFanState);
+  } else if (commandName == "/pump_on") {
+    setManualActuatorFromTelegram("May bom", true, setPumpState);
+  } else if (commandName == "/pump_off") {
+    setManualActuatorFromTelegram("May bom", false, setPumpState);
+  } else if (commandName == "/buzzer_on") {
+    setManualActuatorFromTelegram("Coi", true, setBuzzerState);
+  } else if (commandName == "/buzzer_off") {
+    setManualActuatorFromTelegram("Coi", false, setBuzzerState);
+  } else if (commandName == "/manual") {
+    isAutoMode = false;
+#if ENABLE_BLYNK
+    if (Blynk.connected()) Blynk.virtualWrite(BLYNK_VPIN_AUTO_MODE, 0);
+#endif
+    updateLcd();
+    sendTelegramMessage("Da chuyen sang che do THU CONG.\n" + getTelegramStatusMessage());
+  } else if (commandName == "/auto") {
+    isAutoMode = true;
+    applyAutoControl();
+    updateWarningLeds();
+#if ENABLE_BLYNK
+    if (Blynk.connected()) Blynk.virtualWrite(BLYNK_VPIN_AUTO_MODE, 1);
+#endif
+    updateLcd();
+    sendTelegramMessage("Da chuyen sang che do TU DONG.\n" + getTelegramStatusMessage());
+  } else {
+    sendTelegramMessage("Lenh khong hop le. Gui /help de xem danh sach lenh.");
+  }
+}
+
+void pollTelegramCommands() {
+  if (!isTelegramConfigured() || WiFi.status() != WL_CONNECTED) return;
+  unsigned long now = millis();
+  if (now - lastTelegramPollTime < TELEGRAM_POLL_INTERVAL) return;
+  lastTelegramPollTime = now;
+
+  int messageCount = telegramBot.getUpdates(telegramBot.last_message_received + 1);
+  while (messageCount > 0) {
+    for (int i = 0; i < messageCount; i++) handleTelegramCommand(telegramBot.messages[i]);
+    messageCount = telegramBot.getUpdates(telegramBot.last_message_received + 1);
+  }
+}
+
+void processTelegramAlerts() {
+  if (!isTelegramConfigured() || WiFi.status() != WL_CONNECTED) return;
+  bool inAlert = isTemperatureTooHigh() || isSoilTooDry();
+  unsigned long now = millis();
+  if (inAlert && (!wasInTelegramAlertState || now - lastTelegramAlertTime >= TELEGRAM_ALERT_COOLDOWN)) {
+    sendTelegramMessage("CANH BAO NHA KINH\n" + getTelegramStatusMessage());
+    lastTelegramAlertTime = now;
+  } else if (!inAlert && wasInTelegramAlertState) {
+    sendTelegramMessage("Moi truong da tro ve trong nguong.\n" + getTelegramStatusMessage());
+  }
+  wasInTelegramAlertState = inAlert;
+}
+
+void initializeTelegram() {
+  if (!isTelegramConfigured()) {
+    Serial.println("[TELEGRAM] Bo qua: chua cau hinh bot token/chat ID trong secrets.h.");
+    return;
+  }
+  if (WiFi.status() != WL_CONNECTED) {
+    Serial.println("[TELEGRAM] Bo qua: WiFi chua ket noi Internet.");
+    return;
+  }
+  Serial.println("[TELEGRAM] Dang khoi tao HTTPS toi api.telegram.org:443...");
+  configTime(0, 0, "pool.ntp.org", "time.nist.gov");
+  time_t currentTime = time(nullptr);
+  unsigned long timeSyncStarted = millis();
+  while (currentTime < 1700000000 && millis() - timeSyncStarted < 10000) {
+    delay(250);
+    currentTime = time(nullptr);
+  }
+  if (currentTime < 1700000000) {
+    Serial.println("[TELEGRAM] LOI: khong dong bo duoc gio; khong the xac thuc HTTPS an toan.");
+    return;
+  }
+  Serial.println("[TELEGRAM] Dong bo gio thanh cong; dang bat xac thuc chung chi HTTPS...");
+  telegramClient.setCACert(TELEGRAM_CERTIFICATE_ROOT);
+  telegramClient.setTimeout(5000);
+  telegramBot.longPoll = 0;
+
+  Serial.println("[TELEGRAM] Dang xac thuc bot voi Telegram Bot API...");
+  if (!telegramBot.getMe()) {
+    Serial.println("[TELEGRAM] LOI xac thuc bot. Kiem tra token trong secrets.h va ket noi Internet.");
+    return;
+  }
+  Serial.printf("[TELEGRAM] Ket noi thanh cong voi bot @%s.\r\n", telegramBot.userName.c_str());
+
+  // Discard queued old updates so an old actuator command is never replayed after reboot.
+  telegramBot.getUpdates(0);
+  lastTelegramPollTime = millis();
+  Serial.println("[TELEGRAM] Dang gui tin nhan khoi dong toi chat ID da cau hinh...");
+  if (sendTelegramMessage("Bot nha kinh da ket noi. Gui /help de xem lenh.")) {
+    Serial.println("[TELEGRAM] San sang nhan lenh /help, /status, /fan_on, /pump_on...");
+  } else {
+    Serial.println("[TELEGRAM] Bot da xac thuc nhung chua gui duoc tin. Kiem tra chat ID va nhan Start voi bot.");
+  }
+}
+#endif
+
 void sendSensorDataToCloud() {
 #if ENABLE_BLYNK
   if (Blynk.connected()) {
@@ -458,6 +680,9 @@ void executeSystemCycle() {
   recoverLcdIfNeeded();
   updateLcd();
   sendSensorDataToCloud();
+#if ENABLE_TELEGRAM
+  processTelegramAlerts();
+#endif
 }
 
 void checkReconnects() {
@@ -488,8 +713,36 @@ void handleRemoteActuatorCommand(const char* deviceName, bool turnOn, void (*app
 
 BLYNK_CONNECTED() {
   Serial.println("[BLYNK] Da ket noi Blynk Cloud!");
+  // Pull the last values saved in the cloud; configure V7/V8 to sync on connect.
+  Blynk.syncVirtual(BLYNK_VPIN_TEMP_THRESHOLD, BLYNK_VPIN_SOIL_THRESHOLD);
   Blynk.virtualWrite(BLYNK_VPIN_AUTO_MODE, isAutoMode ? 1 : 0);
   sendSensorDataToCloud();
+}
+
+void syncThresholdsFromCloud() {
+  if (Blynk.connected()) {
+    // Also pull external API changes (for example, from the Python dashboard).
+    Blynk.syncVirtual(BLYNK_VPIN_TEMP_THRESHOLD, BLYNK_VPIN_SOIL_THRESHOLD);
+  }
+}
+
+BLYNK_WRITE(V7) {
+  float value = param.asFloat();
+  if (value >= 15.0 && value <= 60.0) {
+    temperatureThreshold = value;
+    Serial.printf("[BLYNK] Nguong nhiet do: %.1f C\r\n", temperatureThreshold);
+    if (isAutoMode) applyAutoControl();
+  }
+}
+
+BLYNK_WRITE(V8) {
+  int value = param.asInt();
+  if (value >= 5 && value <= 95) {
+    soilMoistureThreshold = value;
+    Serial.printf("[BLYNK] Nguong do am dat: %d %% (tat bom khi dat dat nguong +15%%)\r\n",
+                  soilMoistureThreshold);
+    if (isAutoMode) applyAutoControl();
+  }
 }
 
 BLYNK_WRITE(V3) {
@@ -534,10 +787,15 @@ void setup() {
   connectToWiFi();
   readAllSensors();
 
+#if ENABLE_TELEGRAM
+  initializeTelegram();
+#endif
+
 #if ENABLE_BLYNK
   connectToBlynk();
   systemTimer.setInterval(CYCLE_INTERVAL, executeSystemCycle);
   systemTimer.setInterval(RECONNECT_INTERVAL, checkReconnects);
+  systemTimer.setInterval(BLYNK_SETPOINT_SYNC_INTERVAL, syncThresholdsFromCloud);
 #endif
 
 #if ENABLE_AZURE
@@ -564,6 +822,10 @@ void loop() {
     lastReconnectTime = currentMillis;
     checkReconnects();
   }
+#endif
+
+#if ENABLE_TELEGRAM
+  pollTelegramCommands();
 #endif
 
 #if ENABLE_AZURE

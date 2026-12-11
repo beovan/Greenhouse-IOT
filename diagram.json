@@ -7,7 +7,7 @@
     { "type": "wokwi-breadboard", "id": "bb1", "top": 100, "left": -140, "attrs": {} },
     { "type": "wokwi-dht22", "id": "dht1", "top": -100, "left": -200, "attrs": {} },
     { "type": "wokwi-potentiometer", "id": "pot1", "top": -80, "left": 240, "attrs": {} },
-    { "type": "chip-soil_sensor", "id": "soil_chip", "top": 35, "left": 240, "attrs": { "moisture": 50 } },
+    { "type": "chip-soil_sensor", "id": "soil_chip", "top": 35, "left": 240, "attrs": { "moisture": "50" } },
     { "type": "wokwi-lcd1602", "id": "lcd1", "top": 340, "left": -60, "attrs": { "pins": "i2c" } },
     { "type": "wokwi-relay-module", "id": "relay_fan", "top": -80, "left": 420, "attrs": {} },
     { "type": "wokwi-relay-module", "id": "relay_pump", "top": 40, "left": 420, "attrs": {} },

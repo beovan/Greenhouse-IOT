@@ -168,7 +168,7 @@ Buzzer / SW2    ESP32 / Breadboard
  SW2 Chân 3 ─── (để trống)
  Buzzer (−) ─── GND (Vạch xanh Breadboard)
 ```
-> Buzzer kêu khi nhiệt độ > 32°C **HOẶC** đất ẩm < 40% — đồng thời với LED đỏ/vàng.
+> Buzzer kêu khi nhiệt độ vượt V7 (mặc định 32°C) **HOẶC** độ ẩm đất thấp hơn V8 (mặc định 40%) — đồng thời với LED đỏ/vàng.
 > Gạt **SW2 về Chân 3** → Còi câm hoàn toàn (im lặng trong giờ học/đêm).
 
 ### 7. Tụ hóa 470µF (Lọc nguồn)

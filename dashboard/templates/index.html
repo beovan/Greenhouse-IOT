@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Smart Greenhouse · Nhóm 3</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root { color-scheme: light; --ink:#162b23; --muted:#718078; --green:#218457; --lime:#d9f66b; --line:#e5ece7; --canvas:#f4f7f4; --card:#fff; --red:#cd5448; --amber:#bd7a26; }
+    * { box-sizing:border-box }
+    body { margin:0; background:var(--canvas); color:var(--ink); font:15px 'DM Sans',sans-serif }
+    header { padding:23px clamp(18px,4vw,58px); background:linear-gradient(112deg,#113f2f,#20754f); color:white; display:flex; align-items:center; justify-content:space-between; gap:18px }
+    .brand { display:flex; align-items:center; gap:14px } .mark { width:45px;height:45px;border-radius:14px;background:var(--lime);color:#173c2d;display:grid;place-items:center;font:800 19px Manrope,sans-serif }
+    h1 { font:700 21px Manrope,sans-serif; margin:0 } .sub { margin-top:3px;color:#d1e9d9;font-size:13px }
+    .connection { border:1px solid #ffffff4a;border-radius:99px;padding:9px 13px;display:flex;gap:8px;align-items:center;font-size:13px;white-space:nowrap }
+    .dot { width:9px;height:9px;border-radius:50%;background:#ffcf5c;box-shadow:0 0 0 4px #ffffff20 }.dot.online { background:#96ed8c }
+    main { max-width:1500px; margin:0 auto; padding:28px clamp(16px,4vw,58px) 50px }
+    .section-head { display:flex;align-items:end;justify-content:space-between;gap:15px;margin:0 0 14px }
+    h2 { margin:0;font:700 17px Manrope,sans-serif } .hint { color:var(--muted);font-size:12px;margin-top:5px }
+    .grid { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px }
+    .card { background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 4px 18px #193b2610 }
+    .metric { min-height:145px;position:relative;overflow:hidden } .metric:after {content:'';position:absolute;right:-29px;top:-36px;width:100px;height:100px;border-radius:50%;background:var(--tint);opacity:.32}
+    .label { color:var(--muted);font-size:13px;font-weight:600 }.value { margin-top:17px;font:800 34px Manrope,sans-serif;letter-spacing:-1px }.unit {font:600 15px 'DM Sans',sans-serif;color:#829087;letter-spacing:0}.foot { margin-top:10px;font-size:12px;color:var(--muted) }
+    .status-grid { margin-top:14px;display:grid;grid-template-columns:1.1fr 1fr 1fr 1fr 1fr;gap:14px }
+    .state { display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:75px }.state strong {font:700 14px Manrope,sans-serif}.pill {border-radius:99px;padding:6px 10px;background:#edf2ef;color:#6e7b73;font-size:12px;font-weight:700}.pill.on {background:#e6f6e9;color:#218457}.pill.alert {background:#fff0ed;color:var(--red)}
+    .lower { display:grid;grid-template-columns:minmax(0,1.7fr) minmax(310px,1fr);gap:14px;margin-top:14px }.chart-card {min-height:350px}.chart-wrap {height:275px;margin-top:12px}
+    .events {max-height:360px;overflow:auto;margin-top:12px}.event {padding:13px 0;border-top:1px solid var(--line);display:grid;grid-template-columns:10px 1fr;gap:10px}.event-dot {width:8px;height:8px;border-radius:50%;margin-top:5px;background:var(--amber)}.event-dot.ok {background:var(--green)}.event-dot.bad {background:var(--red)}.event-title{font-weight:700;font-size:13px}.event-time{color:var(--muted);font-size:11px;margin-top:3px}.event-msg{font-size:12px;color:#526158;margin-top:5px;line-height:1.45}.email-status{color:var(--muted);font-size:10px;margin-top:5px}
+    .bottom { display:grid;grid-template-columns:1.2fr 1fr;gap:14px;margin-top:14px }.formrow {display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-top:15px}.field {display:grid;gap:6px;flex:1;min-width:150px}.field label{font-size:12px;color:var(--muted);font-weight:600}.field input{width:100%;border:1px solid #d7e0da;border-radius:9px;padding:10px 11px;background:white;color:var(--ink);font:600 14px 'DM Sans',sans-serif}
+    button {border:0;border-radius:9px;padding:11px 14px;background:var(--green);color:white;font:700 13px 'DM Sans',sans-serif;cursor:pointer}button.secondary{background:#edf3ee;color:#285d42}button:disabled{opacity:.55;cursor:wait}.notice{font-size:12px;margin-top:11px;color:var(--muted);line-height:1.5}.mode-note{padding:10px 12px;border-radius:10px;background:#f0f6f1;color:#4d6556;font-size:12px;margin-top:12px}
+    .empty {color:var(--muted);text-align:center;padding:35px 10px;font-size:13px}.source-badge{font-size:11px;padding:5px 8px;background:#eef4ef;border-radius:7px;color:#577363}
+    @media(max-width:950px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.status-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.lower{grid-template-columns:1fr}}
+    @media(max-width:600px){header{align-items:flex-start}.connection{font-size:11px}.grid{gap:9px}.card{padding:14px}.metric{min-height:128px}.value{font-size:29px}.status-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.bottom{grid-template-columns:1fr}.section-head{align-items:flex-start;flex-direction:column}}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand"><div class="mark">S3</div><div><h1>Smart Greenhouse</h1><div class="sub">Nhóm 3 · Theo dõi môi trường và thiết bị</div></div></div>
+    <div class="connection"><span id="connection-dot" class="dot"></span><span id="connection-text">Đang khởi tạo</span><span id="source-name"></span></div>
+  </header>
+  <main>
+    <div class="section-head"><div><h2>Giám sát trực tiếp</h2><div class="hint">Dữ liệu lấy từ Blynk Cloud hoặc endpoint test của dashboard</div></div><span class="source-badge" id="last-update">Chưa có dữ liệu</span></div>
+    <section class="grid">
+      <article class="card metric" style="--tint:#ef8d82"><div class="label">Nhiệt độ nhà kính</div><div class="value" id="temperature">— <span class="unit">°C</span></div><div class="foot" id="temp-range">Ngưỡng quạt: — °C</div></article>
+      <article class="card metric" style="--tint:#44b9d2"><div class="label">Độ ẩm không khí</div><div class="value" id="humidity">— <span class="unit">%</span></div><div class="foot">Cảm biến DHT22</div></article>
+      <article class="card metric" style="--tint:#d89b47"><div class="label">Độ ẩm đất</div><div class="value" id="soil">— <span class="unit">%</span></div><div class="foot" id="soil-range">Ngưỡng bật bơm: — %</div></article>
+      <article class="card metric" style="--tint:#80bd91"><div class="label">Trạng thái hệ thống</div><div class="value" id="system-status" style="font-size:19px;line-height:1.45;letter-spacing:0">Chưa có dữ liệu</div><div class="foot" id="alert-count">Không có cảnh báo đang mở</div></article>
+    </section>
+
+    <section class="status-grid">
+      <article class="card state"><strong>Chế độ</strong><span class="pill" id="mode">—</span></article>
+      <article class="card state"><strong>Quạt</strong><span class="pill" id="fan">—</span></article>
+      <article class="card state"><strong>Máy bơm</strong><span class="pill" id="pump">—</span></article>
+      <article class="card state"><strong>Buzzer</strong><span class="pill" id="buzzer">—</span></article>
+      <article class="card state"><strong>Email</strong><span class="pill" id="email-state">—</span></article>
+    </section>
+
+    <section class="lower">
+      <article class="card chart-card"><div class="section-head"><div><h2>Lịch sử cảm biến</h2><div class="hint">Các lần lấy mẫu được lưu trong cơ sở dữ liệu</div></div><select id="range" aria-label="Khoảng thời gian" style="padding:8px;border:1px solid var(--line);border-radius:8px"><option value="24">24 giờ</option><option value="6">6 giờ</option><option value="1">1 giờ</option><option value="168">7 ngày</option></select></div><div class="chart-wrap"><canvas id="history-chart"></canvas></div><div class="hint" id="history-count"></div><div class="notice" id="history-storage"></div></article>
+      <article class="card"><div class="section-head"><div><h2>Sự kiện và cảnh báo</h2><div class="hint">Cảnh báo vượt ngưỡng, phục hồi và trạng thái Blynk</div></div></div><div class="events" id="events"><div class="empty">Chưa có sự kiện</div></div></article>
+    </section>
+
+    <section class="bottom">
+      <article class="card"><h2>Ngưỡng điều khiển</h2><div class="hint">Ghi trực tiếp về Blynk V7/V8. Có thể chỉnh cả khi đang MANUAL; thiết bị chỉ tự điều khiển đầu ra ở chế độ AUTO.</div>
+        <form id="setpoint-form" class="formrow"><div class="field"><label for="temp-input">Nhiệt độ mục tiêu (°C)</label><input id="temp-input" type="number" min="15" max="60" step="0.5" value="32" required></div><div class="field"><label for="soil-input">Độ ẩm đất mục tiêu (%)</label><input id="soil-input" type="number" min="5" max="95" step="1" value="40" required></div><button id="save-setpoints">Lưu ngưỡng</button></form>
+        <div class="mode-note">Độ ẩm không khí chỉ được theo dõi. Ngưỡng V8 điều khiển bơm theo độ ẩm đất.</div><div class="notice" id="setpoint-result"></div>
+      </article>
+      <article class="card"><h2>Email cảnh báo</h2><div class="hint">Nút thử gửi email đến người nhận đã cấu hình trong biến môi trường trên máy chủ.</div><div class="formrow"><button class="secondary" id="test-email">Gửi email kiểm tra</button></div><div class="notice" id="email-result"></div><div class="notice">Chưa cấu hình email? Xem <code>dashboard/.env.example</code>. Không lưu mật khẩu/token trong mã nguồn.</div></article>
+    </section>
+  </main>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let historyChart;
+    const fmt = (n, digits=1) => n === null || n === undefined ? '—' : Number(n).toFixed(digits);
+    const timeText = (s) => s ? new Date(s).toLocaleString('vi-VN') : '—';
+    function statePill(id, on, onText='BẬT', offText='TẮT') { const el=$(id); el.textContent=on?onText:offText; el.className='pill'+(on?' on':''); }
+    async function getJson(url) { const res=await fetch(url); if(!res.ok) throw new Error('HTTP '+res.status); return res.json(); }
+    async function updateLive() {
+      try {
+        const data=await getJson('/api/live'), s=data.sample, c=data.connection;
+        $('connection-dot').className='dot'+(c.connected?' online':'');
+        $('connection-text').textContent=c.connected?'Đang nhận dữ liệu':'Chưa kết nối';
+        $('source-name').textContent='· '+(c.source||'Local');
+        $('last-update').textContent='Cập nhật: '+timeText(s?.time);
+        $('alert-count').textContent=data.activeAlerts?`${data.activeAlerts} cảnh báo đang mở`:'Không có cảnh báo đang mở';
+        if(!s) return;
+        $('temperature').innerHTML=`${fmt(s.temperature)} <span class="unit">°C</span>`;
+        $('humidity').innerHTML=`${fmt(s.humidity,0)} <span class="unit">%</span>`;
+        $('soil').innerHTML=`${fmt(s.soilMoisture,0)} <span class="unit">%</span>`;
+        $('system-status').textContent=s.systemStatus||'Đang hoạt động';
+        $('temp-range').textContent=`Ngưỡng quạt: ${fmt(s.tempThreshold)} °C`;
+        $('soil-range').textContent=`Ngưỡng bật bơm: ${fmt(s.soilThreshold,0)} %`;
+        statePill('mode',s.autoMode,'AUTO','MANUAL');
+        statePill('fan',s.fan); statePill('pump',s.pump); statePill('buzzer',s.buzzer);
+        $('temp-input').value=fmt(s.tempThreshold); $('soil-input').value=fmt(s.soilThreshold,0);
+      } catch(e) { $('connection-text').textContent='Không đọc được máy chủ'; }
+    }
+    async function updateHistory() {
+      try {
+        const rows=await getJson('/api/history?hours='+$('range').value);
+        $('history-count').textContent=`${rows.length} mẫu dữ liệu`;
+        const labels=rows.map(x=>new Date(x.time).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'}));
+        const datasets=[
+          {label:'Nhiệt độ (°C)',data:rows.map(x=>x.temperature),borderColor:'#db7469',backgroundColor:'#db746922',yAxisID:'y',tension:.28,pointRadius:0},
+          {label:'Độ ẩm không khí (%)',data:rows.map(x=>x.humidity),borderColor:'#35a9c4',backgroundColor:'#35a9c422',yAxisID:'y1',tension:.28,pointRadius:0},
+          {label:'Độ ẩm đất (%)',data:rows.map(x=>x.soilMoisture),borderColor:'#d39a4e',backgroundColor:'#d39a4e22',yAxisID:'y1',tension:.28,pointRadius:0}
+        ];
+        if(historyChart) historyChart.destroy();
+        historyChart=new Chart($('history-chart'),{type:'line',data:{labels,datasets},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{position:'bottom',labels:{usePointStyle:true,boxWidth:7}}},scales:{x:{grid:{display:false},ticks:{maxTicksLimit:8}},y:{position:'left',title:{display:true,text:'°C'},grid:{color:'#edf1ee'}},y1:{position:'right',min:0,max:100,title:{display:true,text:'%'},grid:{drawOnChartArea:false}}}}});
+      } catch(e) { $('history-count').textContent='Không tải được lịch sử'; }
+    }
+    async function updateEvents() {
+      try {
+        const events=await getJson('/api/events?limit=80'), root=$('events'); root.replaceChildren();
+        if(!events.length){root.innerHTML='<div class="empty">Chưa có sự kiện. Gửi dữ liệu test hoặc kết nối Blynk.</div>';return;}
+        for(const ev of events){
+          const row=document.createElement('div'); row.className='event';
+          const dot=document.createElement('span'); dot.className='event-dot '+(ev.kind.includes('recovered')?'ok':(ev.kind.includes('high')||ev.kind.includes('dry')||ev.kind.includes('offline')?'bad':''));
+          const body=document.createElement('div');
+          const title=document.createElement('div'); title.className='event-title'; title.textContent=ev.title;
+          const when=document.createElement('div'); when.className='event-time'; when.textContent=timeText(ev.time)+(ev.resolvedAt?' · Đã xử lý '+timeText(ev.resolvedAt):'');
+          const message=document.createElement('div'); message.className='event-msg'; message.textContent=ev.message;
+          const mail=document.createElement('div'); mail.className='email-status'; mail.textContent='Email: '+({sent:'đã gửi',not_configured:'chưa cấu hình',failed:'gửi lỗi',not_applicable:'không áp dụng'}[ev.emailStatus]||ev.emailStatus);
+          body.append(title,when,message,mail); row.append(dot,body); root.append(row);
+        }
+      } catch(e) { $('events').textContent='Không tải được danh sách sự kiện'; }
+    }
+    async function updateConfig(){try{const c=await getJson('/api/config'); const el=$('email-state'); el.textContent=c.emailConfigured?'Đã cấu hình':'Chưa cấu hình';el.className='pill'+(c.emailConfigured?' on':'');$('history-storage').textContent=c.persistentHistory?'Đang dùng PostgreSQL bên ngoài để giữ log qua lần khởi động lại.':'Đang dùng SQLite cục bộ. Trên hosting Free, filesystem có thể bị xóa khi service ngủ/khởi động lại.';}catch(e){}}
+    $('range').addEventListener('change',updateHistory);
+    $('setpoint-form').addEventListener('submit',async e=>{
+      e.preventDefault(); const btn=$('save-setpoints');btn.disabled=true;$('setpoint-result').textContent='Đang ghi ngưỡng lên Blynk…';
+      try{const res=await fetch('/api/setpoints',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({temperature:Number($('temp-input').value),soilMoisture:Number($('soil-input').value)})});const d=await res.json();$('setpoint-result').textContent=res.ok?'Đã gửi ngưỡng tới Blynk. Kiểm tra giá trị V7/V8 trên thiết bị.':(d.error||'Không cập nhật được.');}catch(err){$('setpoint-result').textContent='Lỗi kết nối dashboard.';}finally{btn.disabled=false;}
+    });
+    $('test-email').addEventListener('click',async()=>{const b=$('test-email');b.disabled=true;$('email-result').textContent='Đang gửi…';try{const res=await fetch('/api/test-email',{method:'POST'});const d=await res.json();$('email-result').textContent=d.message;}catch(e){$('email-result').textContent='Không gọi được máy chủ.';}finally{b.disabled=false;}});
+    updateLive();updateHistory();updateEvents();updateConfig();
+    setInterval(updateLive,5000);setInterval(updateHistory,15000);setInterval(updateEvents,10000);
+  </script>
+</body>
+</html>

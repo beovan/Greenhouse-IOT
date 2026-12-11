@@ -30,12 +30,12 @@ Dự án "Smart Greenhouse" (Nhà kính thông minh) được xây dựng dựa 
 Hệ thống hoạt động theo chu kỳ (mỗi 2.5 giây quét dữ liệu 1 lần) thông qua hàm `executeSystemCycle()` và chia làm 2 chế độ vận hành:
 
 ### 3.1. Chế độ Tự động (`AUTO` — Mặc định)
-- **Điều khiển Quạt (Nhiệt độ):** Ngưỡng quy định **32.0 °C**.
-  - Nhiệt độ > 32°C: Bật Relay Quạt + Bật LED Đỏ + Kích hoạt Còi.
-  - Nhiệt độ ≤ 32°C: Ngắt Relay Quạt + Tắt LED Đỏ.
-- **Điều khiển Bơm (Độ ẩm đất):** Ngưỡng bật **40%**.
-  - Độ ẩm đất < 40%: Bật Relay Bơm + Bật LED Vàng + Kích hoạt Còi.
-  - Dùng cơ chế trễ chống nhấp nháy (**Hysteresis**): chỉ tắt bơm khi độ ẩm đạt ≥ 55% và đã chạy tối thiểu 5 giây.
+- **Điều khiển Quạt (Nhiệt độ):** Dùng ngưỡng V7 (mặc định **32.0 °C**, cho phép chỉnh 15–60 °C).
+  - Nhiệt độ > V7: Bật Relay Quạt + Bật LED Đỏ + Kích hoạt Còi.
+  - Nhiệt độ ≤ V7: Ngắt Relay Quạt + Tắt LED Đỏ.
+- **Điều khiển Bơm (Độ ẩm đất):** Dùng ngưỡng bật V8 (mặc định **40%**, cho phép chỉnh 5–95%).
+  - Độ ẩm đất < V8: Bật Relay Bơm + Bật LED Vàng + Kích hoạt Còi.
+  - Dùng cơ chế trễ chống nhấp nháy (**Hysteresis**): chỉ tắt bơm khi độ ẩm đạt V8 + 15 điểm phần trăm (tối đa 100%) và đã chạy tối thiểu 5 giây.
 - **Trạng thái An toàn:** Khi cả Nhiệt độ và Độ ẩm đất đạt chuẩn, LED Đỏ/Vàng và Còi tắt, chỉ có LED Xanh lá sáng.
 
 ### 3.2. Chế độ Thủ công từ xa (`MANUAL` — Xử lý sự cố / Ngắt khi không cần thiết)

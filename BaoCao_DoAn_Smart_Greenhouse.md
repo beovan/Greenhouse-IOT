@@ -56,8 +56,8 @@ Trên Wokwi, biến trở được dùng để mô phỏng tín hiệu cảm bi�
 
 Chương trình đọc cảm biến theo chu kỳ khoảng 2,5 giây. Ngưỡng điều khiển được định nghĩa trong firmware:
 
-- **Quạt:** bật khi nhiệt độ lớn hơn 32 °C; tắt khi nhiệt độ không vượt ngưỡng.
-- **Bơm:** bật khi độ ẩm đất thấp hơn 40%. Chương trình đặt ngưỡng tắt tại 55% và thời gian chạy tối thiểu 5 giây để giảm đóng/ngắt liên tục.
+- **Quạt:** bật khi nhiệt độ vượt ngưỡng V7 (mặc định 32 °C; chỉnh được trong khoảng 15–60 °C).
+- **Bơm:** bật khi độ ẩm đất thấp hơn ngưỡng V8 (mặc định 40%; chỉnh được trong khoảng 5–95%), tắt khi đất đạt ngưỡng +15 điểm phần trăm (tối đa 100%) và bơm đã chạy ít nhất 5 giây.
 - **Còi:** trong chế độ tự động, cảnh báo khi nhiệt độ cao hoặc đất khô. Còi nhấp nháy theo nhịp 300 ms bật và 700 ms tắt.
 - **LED:** LED đỏ báo nhiệt độ cao, LED vàng báo đất khô, LED xanh báo cả hai điều kiện đang trong ngưỡng.
 
@@ -80,11 +80,19 @@ Khi người dùng gửi lệnh bật/tắt quạt, bơm hoặc còi từ Blynk,
 | V4 | Pump Status | Hai chiều | Nhận lệnh bơm và gửi trạng thái bơm |
 | V5 | Buzzer | Hai chiều | Nhận lệnh còi và gửi trạng thái còi |
 | V6 | Auto Mode | Hai chiều | Chuyển giữa tự động và thủ công |
+| V7 | Temp Threshold | Hai chiều | Nhận/đồng bộ ngưỡng nhiệt độ quạt (15–60 °C) |
+| V8 | Soil Threshold | Hai chiều | Nhận/đồng bộ ngưỡng bật bơm theo ẩm đất (5–95%) |
 | V9 | System Status | ESP32 → Blynk | Gửi nội dung trạng thái hệ thống |
 
 Để điều khiển từ dashboard, widget quạt cần là **Switch** gắn với V3 và widget bơm là **Switch** gắn với V4. Hai datastream V3/V4 đã được khai báo kiểu Integer, giá trị 0–1. Nếu dùng widget chỉ báo (LED/Gauge), widget chỉ hiển thị trạng thái và không gửi lệnh điều khiển.
 
-> **Phạm vi firmware hiện tại:** Các datastream V7 (Temp Threshold) và V8 (Soil Threshold) có thể xuất hiện trên Blynk, nhưng mã nguồn hiện tại chưa có callback nhận hai giá trị này; ngưỡng trong chương trình vẫn là hằng số 32 °C và 40%. Vì vậy không nên mô tả V7/V8 là tính năng chỉnh ngưỡng từ xa đã hoạt động.
+Firmware hiện nhận thay đổi ngưỡng qua `BLYNK_WRITE(V7)` và `BLYNK_WRITE(V8)`. Có thể chỉnh trên Blynk hoặc Telegram. Trong MANUAL, giá trị mục tiêu được lưu nhưng không tự tác động quạt/bơm; các công tắc vẫn điều khiển thiết bị trực tiếp. ESP32 đồng bộ V7/V8 từ Blynk mỗi 10 giây để tiếp nhận cập nhật do Python dashboard ghi lên Cloud.
+
+### 5.1 Dashboard Python, lịch sử và email
+
+Ứng dụng Python trong thư mục `dashboard/` lấy V0–V9 từ Blynk Cloud, lưu mẫu đo và sự kiện vào SQLite cục bộ, hiển thị biểu đồ lịch sử, cảnh báo nhiệt độ/đất khô và có nút gửi email kiểm tra. Endpoint `/api/ingest` nhận dữ liệu JSON để thử nghiệm bằng `send_test_data.py`. Khi có cấu hình Resend hoặc SMTP, dashboard gửi email khi phát sinh cảnh báo và khi môi trường phục hồi. `render.yaml` cung cấp cấu hình triển khai web service thử nghiệm trên Render; muốn giữ log sau khi dịch vụ khởi động lại cần kết nối cơ sở dữ liệu PostgreSQL ngoài.
+
+Telegram điều khiển cùng các thiết bị và ngưỡng qua `/fan_on`, `/pump_on`, `/temp 32.5`, `/soil 40`, `/auto`, `/manual` và `/status`. Bot chỉ chấp nhận lệnh từ chat ID đã cấu hình trong `secrets.h`.
 
 ## 6. Màn hình tại chỗ
 
@@ -133,7 +141,7 @@ Thông tin Wi-Fi của thiết bị thật cần được cấu hình riêng khi
 
 Đề tài xây dựng được mô hình giám sát môi trường nhà kính dùng ESP32, có điều khiển tự động tại thiết bị và giao tiếp từ xa qua Blynk. Firmware đã có xử lý lệnh thủ công cho quạt, bơm và còi; lỗi mô phỏng trong log xuất phát từ việc cấu hình Wi-Fi nhà `Hai Trieu` thay vì mạng ảo Wokwi.
 
-Các hướng phát triển gồm: bổ sung callback V7/V8 để thay đổi ngưỡng từ Blynk; lưu và đồng bộ trạng thái chế độ khi ESP32 khởi động lại; bổ sung kiểm tra mất cảm biến; kiểm thử lại trên mô phỏng sau khi xác nhận Cloud kết nối; và hoàn thiện bảo vệ điện cho relay, bơm, quạt khi vận hành thực tế.
+Các hướng phát triển gồm: triển khai và kiểm thử dashboard trên tài khoản hosting/database, kiểm tra thực tế việc gửi email; đồng bộ trạng thái chế độ khi ESP32 khởi động lại; bổ sung kiểm tra mất cảm biến; kiểm thử lại trên mô phỏng sau khi xác nhận Cloud kết nối; và hoàn thiện bảo vệ điện cho relay, bơm, quạt khi vận hành thực tế.
 
 ---
 
