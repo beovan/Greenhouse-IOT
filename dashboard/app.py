@@ -1,5 +1,8 @@
 import hmac
+import base64
+import csv
 import html
+import io
 import logging
 import os
 import secrets
@@ -319,6 +322,99 @@ def summary_email_content(summary: dict) -> tuple[str, str]:
     return body, html_body
 
 
+def build_daily_csv(report_day: date, summary: dict) -> bytes:
+    """Build an Excel-friendly CSV with daily metrics, raw samples, and events."""
+    source_filter = summary.get("source", "blynk")
+    start, end = report_window(report_day)
+    with Session(engine) as session:
+        sample_query = select(Sample).where(Sample.recorded_at >= start, Sample.recorded_at < end)
+        event_query = select(Event).where(Event.recorded_at >= start, Event.recorded_at < end)
+        if source_filter in {"blynk", "test/post"}:
+            sample_query = sample_query.where(Sample.source == source_filter)
+            event_query = event_query.where(Event.source == source_filter)
+        samples = session.scalars(sample_query.order_by(Sample.recorded_at)).all()
+        events = session.scalars(event_query.order_by(Event.recorded_at)).all()
+
+    buffer = io.StringIO(newline="")
+    writer = csv.writer(buffer)
+
+    def safe_cell(value):
+        if isinstance(value, str) and value.lstrip().startswith(("=", "+", "-", "@", "\t", "\r")):
+            return "'" + value
+        return value
+
+    def local_time(value):
+        if not value:
+            return ""
+        parsed = datetime.fromisoformat(value) if isinstance(value, str) else value
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        return parsed.astimezone(local_timezone()).strftime("%Y-%m-%d %H:%M:%S")
+
+    def metric_row(name, value, unit="", at="", threshold="", note=""):
+        writer.writerow(["Tổng hợp", at, name, value, unit, threshold, note])
+
+    writer.writerow(["BÁO CÁO NHÀ KÍNH", "Ngày", summary["date"], "Nguồn", source_filter, "Múi giờ", summary["timezone"]])
+    writer.writerow([])
+    writer.writerow(["TỔNG HỢP TRONG NGÀY"])
+    writer.writerow(["Nhóm", "Thời gian", "Thông số", "Giá trị", "Đơn vị", "Ngưỡng", "Ghi chú"])
+    metric_row("Số mẫu", summary["sampleCount"], "lần poll", note=f"Khoảng {summary['pollIntervalSeconds']} giây/lần; các lần đọc có thể trùng giá trị")
+
+    for name, key, unit, threshold_key in (
+        ("Nhiệt độ trung bình", "averageTemperature", "°C", "averageTemperatureThreshold"),
+        ("Độ ẩm không khí trung bình", "averageHumidity", "%", None),
+        ("Độ ẩm đất trung bình", "averageSoilMoisture", "%", "averageSoilThreshold"),
+    ):
+        value = summary.get(key)
+        threshold = summary.get(threshold_key) if threshold_key else ""
+        metric_row(name, "" if value is None else round(value, 2), unit, threshold="" if threshold is None else round(threshold, 2))
+
+    for name, key, unit in (
+        ("Nhiệt độ thấp nhất", "minTemperature", "°C"),
+        ("Nhiệt độ cao nhất", "maxTemperature", "°C"),
+        ("Độ ẩm không khí thấp nhất", "minHumidity", "%"),
+        ("Độ ẩm không khí cao nhất", "maxHumidity", "%"),
+        ("Độ ẩm đất thấp nhất", "minSoilMoisture", "%"),
+        ("Độ ẩm đất cao nhất", "maxSoilMoisture", "%"),
+    ):
+        extreme = summary.get(key)
+        metric_row(name, "" if not extreme else round(extreme["value"], 2), unit, at="" if not extreme else local_time(extreme["time"]))
+
+    metric_row("Cảnh báo nhiệt độ", summary["temperatureAlertCount"], "lần")
+    metric_row("Cảnh báo đất khô", summary["soilDryAlertCount"], "lần")
+    metric_row("Sự kiện khác", summary["otherEventCount"], "lần")
+    worst = summary.get("worstEpisode")
+    if worst:
+        unit = "%" if worst["type"] == "Đất khô" else "°C"
+        metric_row("Tình huống nghiêm trọng nhất", round(worst["value"], 2), unit, at=local_time(worst["time"]), threshold=round(worst["threshold"], 2), note=f"{worst['type']}; lệch {worst['difference']:.2f}{unit}")
+    else:
+        metric_row("Tình huống nghiêm trọng nhất", "Không ghi nhận vượt ngưỡng")
+
+    writer.writerow([])
+    writer.writerow(["MẪU CẢM BIẾN"])
+    writer.writerow(["Thời gian", "Nhiệt độ (°C)", "Ngưỡng nhiệt (°C)", "Độ ẩm không khí (%)", "Độ ẩm đất (%)", "Ngưỡng đất (%)", "Quạt", "Bơm", "Còi", "Chế độ", "Nguồn"])
+    for item in samples:
+        writer.writerow([
+            local_time(item.recorded_at), item.temperature, item.temp_threshold, item.humidity,
+            item.soil_moisture, item.soil_threshold, "BẬT" if item.fan else "TẮT",
+            "BẬT" if item.pump else "TẮT", "BẬT" if item.buzzer else "TẮT",
+            "AUTO" if item.auto_mode else "MANUAL", item.source,
+        ])
+
+    writer.writerow([])
+    writer.writerow(["NHẬT KÝ SỰ KIỆN"])
+    writer.writerow(["Thời gian", "Loại", "Tiêu đề", "Nội dung", "Trạng thái email", "Nguồn"])
+    for item in events:
+        writer.writerow([local_time(item.recorded_at), item.kind, item.title, item.message, item.email_status, item.source])
+
+    output = io.StringIO(newline="")
+    # Prefix text cells to prevent spreadsheet formula execution when opening CSV files.
+    output_writer = csv.writer(output)
+    for row in csv.reader(io.StringIO(buffer.getvalue())):
+        output_writer.writerow([safe_cell(cell) for cell in row])
+    return ("\ufeff" + output.getvalue()).encode("utf-8")
+
+
 def parse_bool(value) -> bool:
     if isinstance(value, bool):
         return value
@@ -397,7 +493,12 @@ def email_configuration() -> tuple[bool, str]:
     return False, "Chưa cấu hình Resend hoặc SMTP"
 
 
-def send_email(subject: str, body: str, html_body: str | None = None) -> tuple[str, str]:
+def send_email(
+    subject: str,
+    body: str,
+    html_body: str | None = None,
+    attachments: list[dict] | None = None,
+) -> tuple[str, str]:
     to_addresses = [item.strip() for item in os.getenv("EMAIL_TO", "").split(",") if item.strip()]
     if not to_addresses:
         return "not_configured", "EMAIL_TO is empty"
@@ -417,11 +518,20 @@ def send_email(subject: str, body: str, html_body: str | None = None) -> tuple[s
                 "subject": subject,
                 "text": body,
                 **({"html": html_body} if html_body else {}),
+                **({"attachments": [
+                    {
+                        "filename": item["filename"],
+                        "content": base64.b64encode(item["content"]).decode("ascii"),
+                        "content_type": item.get("content_type", "application/octet-stream"),
+                    }
+                    for item in attachments
+                ]} if attachments else {}),
             },
             timeout=12,
         )
         if response.ok:
-            return "sent", "Email sent through Resend"
+            detail = "Email sent through Resend with report attachment" if attachments else "Email sent through Resend"
+            return "sent", detail
         log.warning("Resend rejected email with HTTP %s", response.status_code)
         try:
             provider_message = str(response.json().get("message", ""))[:220]
@@ -450,6 +560,14 @@ def send_email(subject: str, body: str, html_body: str | None = None) -> tuple[s
     message.set_content(body)
     if html_body:
         message.add_alternative(html_body, subtype="html")
+    for item in attachments or []:
+        is_csv = item.get("content_type") == "text/csv"
+        message.add_attachment(
+            item["content"],
+            maintype="text" if is_csv else "application",
+            subtype="csv" if is_csv else "octet-stream",
+            filename=item["filename"],
+        )
     port = int(os.getenv("SMTP_PORT", "587"))
     with smtplib.SMTP(smtp_host, port, timeout=12) as client:
         client.ehlo()
@@ -819,8 +937,18 @@ def dispatch_daily_report(report_day: date, force: bool = False) -> tuple[str, s
 
         summary = build_daily_summary(report_day)
         body, html_body = summary_email_content(summary)
+        report_attachment = {
+            "filename": f"greenhouse-report-{report_day.isoformat()}.csv",
+            "content": build_daily_csv(report_day, summary),
+            "content_type": "text/csv",
+        }
         try:
-            status, detail = send_email(f"[Nhà kính] Báo cáo tổng hợp {report_day.isoformat()}", body, html_body)
+            status, detail = send_email(
+                f"[Nhà kính] Báo cáo tổng hợp {report_day.isoformat()}",
+                body,
+                html_body,
+                attachments=[report_attachment],
+            )
         except Exception as exc:
             status, detail = "failed", f"Lỗi gửi email ({type(exc).__name__})"
             log.warning("Daily report email failed (%s)", type(exc).__name__)
@@ -849,6 +977,26 @@ def api_summary():
         return jsonify({"error": "Ngày không hợp lệ; dùng YYYY-MM-DD."}), 400
     source_filter = request.args.get("source", "blynk")
     return jsonify(build_daily_summary(report_day, source_filter))
+
+
+@app.get("/api/report.csv")
+def api_report_csv():
+    raw_day = request.args.get("date", datetime.now(local_timezone()).date().isoformat())
+    try:
+        report_day = date.fromisoformat(raw_day)
+    except ValueError:
+        return jsonify({"error": "Ngày không hợp lệ; dùng YYYY-MM-DD."}), 400
+    source_filter = request.args.get("source", "blynk")
+    if source_filter not in {"blynk", "test/post", "all"}:
+        return jsonify({"error": "Nguồn dữ liệu không hợp lệ."}), 400
+    summary = build_daily_summary(report_day, source_filter)
+    content = build_daily_csv(report_day, summary)
+    filename = f"greenhouse-report-{report_day.isoformat()}.csv"
+    return Response(
+        content,
+        content_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 @app.post("/api/daily-report")
