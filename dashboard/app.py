@@ -366,8 +366,13 @@ def build_daily_csv(report_day: date, summary: dict) -> bytes:
         ("Độ ẩm đất trung bình", "averageSoilMoisture", "%", "averageSoilThreshold"),
     ):
         value = summary.get(key)
-        threshold = summary.get(threshold_key) if threshold_key else ""
-        metric_row(name, "" if value is None else round(value, 2), unit, threshold="" if threshold is None else round(threshold, 2))
+        threshold = summary.get(threshold_key) if threshold_key else None
+        metric_row(
+            name,
+            "" if value is None else round(value, 2),
+            unit,
+            threshold="" if threshold is None else round(threshold, 2),
+        )
 
     for name, key, unit in (
         ("Nhiệt độ thấp nhất", "minTemperature", "°C"),
