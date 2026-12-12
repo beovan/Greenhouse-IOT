@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 #include <Wire.h>
+#include <cstring>
 #include "soc/soc.h"
 #include "soc/rtc_cntl_reg.h"
 #include <WiFi.h>
@@ -31,6 +32,7 @@
 #include <PubSubClient.h>
 #endif
 
+// Physical ESP32 credentials; Wokwi-GUEST is tried as a runtime fallback below.
 const char WIFI_SSID_CONFIG[] = WIFI_SSID;
 const char WIFI_PASS_CONFIG[] = WIFI_PASS;
 
@@ -172,31 +174,49 @@ void showStartupScreen() {
   Serial.println("[SYSTEM] Khoi tao LCD thanh cong!");
 }
 
+bool tryWiFiNetwork(const char* ssid, const char* password, unsigned long timeoutMs) {
+  if (!ssid || !ssid[0]) return false;
+  Serial.printf("[WIFI] Thu ket noi: %s\r\n", ssid);
+  WiFi.disconnect(false, true);
+  delay(200);
+  WiFi.begin(ssid, password ? password : "");
+  const unsigned long startedAt = millis();
+  unsigned long lastDotAt = startedAt;
+  while (WiFi.status() != WL_CONNECTED && millis() - startedAt < timeoutMs) {
+    delay(100);
+    if (millis() - lastDotAt >= 1000) {
+      Serial.print(".");
+      lastDotAt = millis();
+    }
+  }
+  Serial.println();
+  if (WiFi.status() == WL_CONNECTED) {
+    Serial.printf("[WIFI] Da ket noi %s. IP: %s\r\n", ssid, WiFi.localIP().toString().c_str());
+    return true;
+  }
+  Serial.printf("[WIFI] Khong ket noi duoc %s.\r\n", ssid);
+  return false;
+}
+
 void connectToWiFi() {
-  Serial.print("[WIFI] Dang ket noi toi WiFi: ");
-  Serial.println(WIFI_SSID_CONFIG);
-
-  WiFi.begin(WIFI_SSID_CONFIG, WIFI_PASS_CONFIG);
-
+  WiFi.mode(WIFI_STA);
   lcdDisplay.setCursor(0, 0);
   lcdDisplay.print("Connecting WiFi ");
   lcdDisplay.setCursor(0, 1);
   lcdDisplay.print("Please wait...  ");
 
-  unsigned long wifiTimeout = millis() + 15000;
-  while (WiFi.status() != WL_CONNECTED && millis() < wifiTimeout) {
-    delay(500);
-    Serial.print(".");
+  // The same firmware works in both environments: use the configured network,
+  // then fall back to Wokwi's virtual access point if the first one is absent.
+  bool connected = tryWiFiNetwork(WIFI_SSID_CONFIG, WIFI_PASS_CONFIG, 8000);
+  if (!connected && strcmp(WIFI_SSID_CONFIG, "Wokwi-GUEST") != 0) {
+    connected = tryWiFiNetwork("Wokwi-GUEST", "", 8000);
   }
-  Serial.println();
 
   lcdDisplay.setCursor(0, 1);
-  if (WiFi.status() == WL_CONNECTED) {
-    Serial.print("[WIFI] Ket noi WiFi thanh cong! IP: ");
-    Serial.println(WiFi.localIP());
+  if (connected) {
     lcdDisplay.print("WiFi Connected! ");
   } else {
-    Serial.println("[WIFI] Ket noi WiFi THAT BAI!");
+    Serial.println("[WIFI] Khong ket noi duoc WiFi nao; Blynk/Telegram se cho den khi co mang.");
     lcdDisplay.print("WiFi Failed!    ");
   }
   delay(1000);

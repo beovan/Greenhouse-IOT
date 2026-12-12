@@ -93,22 +93,18 @@ Dashboard và email được cấu hình trong tài khoản Blynk, không đư�
 
 ## Cấu hình và chạy
 
+### Wi-Fi tự chọn cho Wokwi và ESP32 thật
+
+Firmware dùng chung một build (`esp32dev`) cho cả Wokwi và ESP32 thật. Khi khởi động, firmware thử SSID/mật khẩu trong `include/secrets.h`; nếu không kết nối được thì thử điểm truy cập ảo `Wokwi-GUEST` (không mật khẩu). Vì vậy không cần đổi Wi-Fi hay build profile khi chuyển môi trường. Build bằng `pio run -e esp32dev`; mở Wokwi bằng cấu hình `wokwi.toml`, hoặc nạp firmware lên board bằng `pio run -e esp32dev -t upload`. Wi-Fi thật vẫn phải là mạng 2.4 GHz mà ESP32 truy cập được.
+
 1. Tạo `include/secrets.h` từ `include/secrets.h.example` nếu chưa có.
-2. Điền Template ID, Template Name, Auth Token của Blynk và thông tin Wi-Fi phù hợp. Không đưa Auth Token hoặc mật khẩu Wi-Fi lên Git.
-3. Để chạy trên ESP32 thật, cấu hình SSID và mật khẩu của mạng mà thiết bị có thể truy cập.
-4. Để chạy mô phỏng Wokwi, đặt cấu hình Wi-Fi mô phỏng như sau:
-
-   ```cpp
-   #define WIFI_SSID "Wokwi-GUEST"
-   #define WIFI_PASS ""
-   ```
-
-5. Mở dự án bằng PlatformIO, build/nạp firmware lên ESP32 hoặc chạy mô phỏng Wokwi với `diagram.json` và cấu hình `wokwi.toml`.
-6. Mở Serial Monitor ở 115200 baud. Xác nhận Wi-Fi kết nối thành công rồi kiểm tra Blynk trước khi thử điều khiển từ xa.
+2. Điền Template ID, Template Name, Auth Token của Blynk và SSID/mật khẩu Wi-Fi 2.4 GHz của ESP32 thật. Không đưa Auth Token hoặc mật khẩu Wi-Fi lên Git.
+3. Dùng cùng môi trường `esp32dev` để chạy mô phỏng hoặc nạp board thật. Firmware tự thử Wi-Fi thật rồi chuyển sang `Wokwi-GUEST` nếu cần.
+4. Mở Serial Monitor ở 115200 baud. Xác nhận Wi-Fi kết nối thành công rồi kiểm tra Blynk trước khi thử điều khiển từ xa.
 
 ### Khắc phục lỗi kết nối mô phỏng
 
-Nếu Serial Monitor báo đang kết nối SSID Wi-Fi nhà (ví dụ `Hai Trieu`), sau đó báo thất bại và `[BLYNK] Bo qua vi chua co WiFi`, ESP32 mô phỏng chưa có mạng nên không thể nhận lệnh Blynk. Hãy dùng `Wokwi-GUEST` với mật khẩu rỗng cho mô phỏng, rồi chạy lại. Cấu hình mạng thật và mạng mô phỏng cần được chọn đúng theo môi trường chạy.
+Khi chạy Wokwi, log có thể hiện lần thử SSID nhà trước; nếu không kết nối được, firmware tự chuyển sang `Wokwi-GUEST`. ESP32 thật sẽ kết nối SSID trong `secrets.h` nếu đúng mật khẩu và mạng 2.4 GHz.
 
 Log được cung cấp trước đó cho thấy LCD khởi tạo thành công, nhưng Wi-Fi mô phỏng thất bại và Blynk bị bỏ qua. Chưa có log xác nhận điều khiển Blynk thành công trong mô phỏng.
 
