@@ -2,6 +2,10 @@
 
 Dự án sử dụng ESP32 để theo dõi nhiệt độ, độ ẩm không khí và độ ẩm đất; tự động điều khiển quạt, bơm tưới và còi cảnh báo; đồng thời cho phép giám sát, điều khiển từ xa qua Blynk IoT. Mạch có thể chạy trên phần cứng thật và được mô tả bằng sơ đồ Wokwi trong `diagram.json`.
 
+## Tài liệu nộp bài
+
+- [Thư mục dự án trên Google Drive](https://drive.google.com/drive/u/0/folders/1H0aYFe8JmIDhNafez_9s2xsltL-Q-JvE)
+
 ## Chức năng
 
 - Đọc DHT22 và cảm biến độ ẩm đất. Mô phỏng có chip đất tự tạo `soil_sensor` với thanh chỉnh 0–100%; biến trở cũ vẫn được giữ trong sơ đồ làm nguồn thay thế.
@@ -122,7 +126,7 @@ Trong firmware, `USE_CUSTOM_SOIL_SENSOR` đang bật theo mặc định: chip `s
 
 Bộ slide báo cáo có 10 trang, từ tổng quan, phần cứng và ngưỡng điều khiển đến các kịch bản demo. Các ảnh xem trước được render từ file PowerPoint hiện tại; trang cuối gom ảnh Wokwi, dashboard và Telegram. Ảnh dashboard minh họa giao diện lịch sử/cảnh báo/cài đặt, không xác nhận trạng thái kết nối Blynk trực tiếp.
 
-- [Mở file PowerPoint](output/BaoCao_Nha_Kinh_Thong_Minh_Nhom3_hoan_thien.pptx)
+- [Mở file PowerPoint](output/BaoCao_Nha_Kinh_Thong_Minh_Nhom3_cap_nhat.pptx)
 - [Xem ảnh trang 10: minh chứng mô phỏng và giao diện](docs/images/slides/slide-10.png)
 
 ![Tổng quan 10 trang trình bày](docs/images/slides/overview.png)
